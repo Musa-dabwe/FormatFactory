@@ -28,9 +28,17 @@ MVVM + Repository. `FFmpegRepository` with `buildCommand()` / `executeAsync()` /
 
 Add dependencies to `gradle/libs.versions.toml`, not inline versions in `app/build.gradle.kts`.
 
-## FFmpeg Kit — NOT yet added
+## FFmpeg Kit — use the maintained fork
 
-Spec requires `com.arthenica:ffmpeg-kit-full:6.0-2`. It is **not** in `libs.versions.toml` or `app/build.gradle.kts`. Only the FFmpegKit Maven repo (`https://github.com/arthenica/ffmpeg-kit-package`) serves it, so it must be added to `settings.gradle.kts` repositories before any FFmpeg work. This is a build-breaking gotcha.
+Spec wants `com.arthenica:ffmpeg-kit-full:6.0-2`, but **all `com.arthenica` artifacts were removed from Maven Central** (404). Use `dev.ffmpegkit-maintained:ffmpeg-kit-full:6.0.3` (FFmpeg 6.0 line, FFmpeg 6-compatible flags) — same package `com.arthenica.ffmpegkit`, same API, served by plain Maven Central. No extra Maven repo needed. Verified Maven Central versions: `6.0.3`, `7.1.6`, `8.1.7`. Do NOT add `https://github.com/arthenica/ffmpeg-kit-package` as a repo — it does not serve Android artifacts.
+
+## Room + Termux: sqlite native gotcha (build-breaking)
+
+Room's KSP `DatabaseVerifier` needs `org.xerial:sqlite-jdbc` at build time (KSP task `:app:kspDebugKotlin`). On Termux the JVM is **bionic-hosted**, so the stock glibc `Linux/aarch64` native fails to `dlopen` (`libm.so.6 not found`), and sqlite-jdbc cannot auto-detect this. Workaround already configured in `gradle.properties`:
+- `sqliteJdbc = "3.45.1.0"` in `libs.versions.toml` (bundles the `Linux-Android/aarch64` native; declared as a `ksp(...)` dep so it overrides Room's transitive 3.41.x).
+- `kotlin.daemon.jvmargs` passes `-Dorg.sqlite.lib.path=/data/data/com.termux/files/home/.config/format-factory/sqlite -Dorg.sqlite.lib.name=libsqlitejdbc.so` (also set on `org.gradle.jvmargs`).
+- The `.so` is extracted from the sqlite-jdbc jar: `unzip -o -j -q <sqlite-jdbc-3.45.1.0.jar> "org/sqlite/native/Linux-Android/aarch64/libsqlitejdbc.so" -d ~/.config/format-factory/sqlite`.
+- If the build fails with `NativeLibraryNotFoundException` at `:app:kspDebugKotlin`, likely causes: the `.so` is missing, or a stale Kotlin daemon (`pkill -f KotlinCompileDaemon`) survived `./gradlew --stop`. Also `-Dos.name` overrides do NOT work (JDK overrides them).
 
 ## Permissions (from spec, not yet in manifest)
 
