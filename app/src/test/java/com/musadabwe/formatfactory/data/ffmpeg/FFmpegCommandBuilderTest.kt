@@ -214,4 +214,84 @@ class FFmpegCommandBuilderTest {
             cmd
         )
     }
+
+    @Test
+    fun watermarkImage_overlayCentered_reEncodes() {
+        val cmd = FFmpegCommandBuilder.buildWatermarkImage(
+            videoPath = "/v.mp4",
+            imagePath = "/wm.png",
+            outputPath = "/out.mp4",
+            position = FFmpegCommandBuilder.WatermarkPosition.CENTER
+        )
+        assertEquals(
+            "-y -i /v.mp4 -i /wm.png -filter_complex " +
+                "[0:v][1:v]overlay=(main_w-overlay_w)/2:(main_h-overlay_h)/2:format=auto " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun watermarkImage_bottomRight_positionExpressions() {
+        val cmd = FFmpegCommandBuilder.buildWatermarkImage(
+            videoPath = "/v.mp4", imagePath = "/wm.png", outputPath = "/out.mp4",
+            position = FFmpegCommandBuilder.WatermarkPosition.BOTTOM_RIGHT
+        )
+        assertEquals(
+            "-y -i /v.mp4 -i /wm.png -filter_complex " +
+                "[0:v][1:v]overlay=main_w-overlay_w-10:main_h-overlay_h-10:format=auto " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun watermarkText_escapesCharsAndPosition() {
+        val cmd = FFmpegCommandBuilder.buildWatermarkText(
+            videoPath = "/v.mp4", outputPath = "/out.mp4",
+            text = "Hello, World: 100%", fontSize = 24,
+            color = FFmpegCommandBuilder.WatermarkColor.WHITE,
+            position = FFmpegCommandBuilder.WatermarkPosition.TOP_LEFT,
+            opacity = 0.7f
+        )
+        assertEquals(
+            "-y -i /v.mp4 -vf \"drawtext=text='Hello, World\\: 100%%':fontsize=24:" +
+                "fontcolor=white:x=10:y=10:alpha=0.7\" " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun watermarkText_stripsNewlinesToSpaces() {
+        val cmd = FFmpegCommandBuilder.buildWatermarkText(
+            videoPath = "/v.mp4", outputPath = "/out.mp4",
+            text = "line1\nline2", fontSize = 24,
+            color = FFmpegCommandBuilder.WatermarkColor.RED,
+            position = FFmpegCommandBuilder.WatermarkPosition.CENTER,
+            opacity = 1f
+        )
+        assertEquals(
+            "-y -i /v.mp4 -vf \"drawtext=text='line1 line2':fontsize=24:" +
+                "fontcolor=red:x=(main_w-overlay_w)/2:y=(main_h-overlay_h)/2:alpha=1\" " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun watermarkTimestamp_hmsBody() {
+        val cmd = FFmpegCommandBuilder.buildWatermarkTimestamp(
+            videoPath = "/v.mp4", outputPath = "/out.mp4",
+            timeFormat = "hms", fontSize = 20,
+            position = FFmpegCommandBuilder.WatermarkPosition.TOP_CENTER,
+            opacity = 0.5f
+        )
+        assertEquals(
+            "-y -i /v.mp4 -vf \"drawtext=text='%{pts\\:hms}':fontsize=20:fontcolor=white:" +
+                "x=(main_w-overlay_w)/2:y=10:alpha=0.5\" " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
 }

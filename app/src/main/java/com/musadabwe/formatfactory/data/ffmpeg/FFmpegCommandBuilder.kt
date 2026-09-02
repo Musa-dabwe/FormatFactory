@@ -196,4 +196,89 @@ object FFmpegCommandBuilder {
         arg.add(outputPath)
         return arg.joinToString(" ")
     }
+
+    enum class WatermarkPosition(val overlayX: String, val overlayY: String) {
+        TOP_LEFT("10", "10"),
+        TOP_CENTER("(main_w-overlay_w)/2", "10"),
+        TOP_RIGHT("main_w-overlay_w-10", "10"),
+        LEFT("10", "(main_h-overlay_h)/2"),
+        CENTER("(main_w-overlay_w)/2", "(main_h-overlay_h)/2"),
+        RIGHT("main_w-overlay_w-10", "(main_h-overlay_h)/2"),
+        BOTTOM_LEFT("10", "main_h-overlay_h-10"),
+        BOTTOM_CENTER("(main_w-overlay_w)/2", "main_h-overlay_h-10"),
+        BOTTOM_RIGHT("main_w-overlay_w-10", "main_h-overlay_h-10")
+    }
+
+    enum class WatermarkColor(val ffmpegName: String) {
+        WHITE("white"), BLACK("black"), RED("red"), YELLOW("yellow")
+    }
+
+    fun buildWatermarkImage(
+        videoPath: String,
+        imagePath: String,
+        outputPath: String,
+        position: WatermarkPosition
+    ): String {
+        val filter = "[0:v][1:v]overlay=${position.overlayX}:${position.overlayY}:format=auto"
+        val arg = mutableListOf(
+            "-y", "-i", videoPath, "-i", imagePath,
+            "-filter_complex", filter,
+            "-c:v", "libx264", "-crf", "23", "-c:a", "copy"
+        )
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildWatermarkText(
+        videoPath: String,
+        outputPath: String,
+        text: String,
+        fontSize: Int,
+        color: WatermarkColor,
+        position: WatermarkPosition,
+        opacity: Float
+    ): String {
+        val escaped = escapeDrawtext(text)
+        val filter = "drawtext=text='$escaped':fontsize=$fontSize:fontcolor=${color.ffmpegName}" +
+            ":x=${position.overlayX}:y=${position.overlayY}:alpha=${trimmed(opacity)}"
+        val arg = mutableListOf(
+            "-y", "-i", videoPath,
+            "-vf", "\"$filter\"",
+            "-c:v", "libx264", "-crf", "23", "-c:a", "copy"
+        )
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildWatermarkTimestamp(
+        videoPath: String,
+        outputPath: String,
+        timeFormat: String,
+        fontSize: Int,
+        position: WatermarkPosition,
+        opacity: Float
+    ): String {
+        val filter = "drawtext=text='%{pts\\:$timeFormat}':fontsize=$fontSize:fontcolor=white" +
+            ":x=${position.overlayX}:y=${position.overlayY}:alpha=${trimmed(opacity)}"
+        val arg = mutableListOf(
+            "-y", "-i", videoPath,
+            "-vf", "\"$filter\"",
+            "-c:v", "libx264", "-crf", "23", "-c:a", "copy"
+        )
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    private fun escapeDrawtext(text: String): String {
+        return text
+            .replace("\r", " ")
+            .replace("\n", " ")
+            .replace("\\", "\\\\")
+            .replace("'", "\\'")
+            .replace(":", "\\:")
+            .replace("%", "%%")
+    }
 }
