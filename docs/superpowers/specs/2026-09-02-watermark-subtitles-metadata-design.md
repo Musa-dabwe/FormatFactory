@@ -12,7 +12,7 @@ Three independent subsystems, all video/audio processing features scoped by spec
 
 ### 1.1 Watermark / Overlay (spec §2.11)
 
-New **EFFECTS** tab on the Convert screen, conditional on VIDEO mode. When video is selected, tabs become `VIDEO | AUDIO | EFFECTS`. IMAGE and GIF tabs remain disabled in EFFECTS mode. Contains two inner sections: Watermark and Subtitles.
+New **EFFECTS** tab on the Convert screen. The tab bar is always four tabs: `VIDEO | AUDIO | EFFECTS | GIF`. In VIDEO mode, EFFECTS is active and enabled. In AUDIO mode, EFFECTS is visible but disabled (greyed out, same treatment as the current IMAGE tab in audio mode). This keeps the tab count constant at four across all modes, eliminating layout shift.
 
 **Watermark modes** (inner segmented tabs: `IMAGE | TEXT | TIMESTAMP`):
 
@@ -79,8 +79,9 @@ ffmpeg -y -i <video> -i <subtitle.srt> -map 0:v -map 0:a -map 1:s -c copy -c:s m
 
 Hard burn-in:
 ```
-ffmpeg -y -i <video> -vf "subtitles=<subtitle.srt>" -c:v libx264 -crf 23 -c:a copy <output.mp4>
+ffmpeg -y -i <video> -vf "subtitles=<escaped_subtitle.srt>" -c:v libx264 -crf 23 -c:a copy <output.mp4>
 ```
+The subtitle path must be escaped for the FFmpeg filter graph before interpolation. SAF-cached paths frequently contain spaces and colons. Escaping order: `\` → `\\`, `:` → `\:`, `[` → `\[`, `]` → `\]`. Unit test must cover a path with a space and a colon (e.g. `/data/.../cache/sub title (1).srt`).
 
 Extract:
 ```
@@ -123,8 +124,9 @@ ffmpeg -y -i <input> -metadata title="My Title" -metadata artist="Artist" ... -c
 
 Edit metadata with cover art:
 ```
-ffmpeg -y -i <input> -i <cover.jpg> -map 0 -map 1:v -c copy -metadata:s:v:1 title="Album Cover" -metadata:s:v:1 comment="Cover (front)" <output>
+ffmpeg -y -i <input> -i <cover.jpg> -map 0:a -map 1:v -c copy -metadata:s:v:0 title="Album Cover" -metadata:s:v:0 comment="Cover (front)" <output>
 ```
+`-map 0:a` maps only the audio stream from input 0 (not `-map 0` which would include any existing embedded art and create a duplicate). `-map 1:v` maps the cover image as the sole video stream. Stream index is `:v:0` (first video in output), not `:v:1`.
 
 Strip all metadata:
 ```
@@ -163,7 +165,8 @@ enum class WatermarkColor(val ffmpegName: String) {
 
 `buildWatermarkText(videoPath, outputPath, text, fontSize, color: WatermarkColor, position: WatermarkPosition, opacity: Float): String`
 - Uses `-vf "drawtext=text='<escaped>':fontsize=<N>:fontcolor=<color>:x=<x>:y=<y>:alpha=<opacity>"`.
-- Text is escaped for FFmpeg drawtext (colons, backslashes, single quotes).
+- Text is escaped for FFmpeg drawtext. Escaping order: `\` → `\\`, `'` → `\'`, `:` → `\:`, `%` → `%%`.
+- Multi-line text is not supported — drawtext does not handle `\n` reliably across FFmpeg versions. If the user enters newlines, they are stripped to spaces before escaping. This is explicitly out of scope for v0.3.
 - Forces `-c:v libx264 -crf 23 -c:a copy`.
 
 `buildWatermarkTimestamp(videoPath, outputPath, timeFormat, fontSize, position: WatermarkPosition, opacity: Float): String`
@@ -181,7 +184,7 @@ enum class WatermarkColor(val ffmpegName: String) {
 - Forces `-c:v libx264 -crf 23 -c:a copy`.
 
 `buildSubtitleExtract(videoPath, outputPath): String`
-- `-map 0:s:0 <output>` — output path must end in `.srt`.
+- `-map 0:s:0 <output>` — the builder enforces that `outputPath` ends in `.srt` regardless of what the caller passes. If the caller provides a different extension, the builder appends `.srt` to the output path. This is because the extracted format is always SubRip regardless of the extension.
 
 `buildSubtitleRemove(videoPath, outputPath): String`
 - `-sn -c copy <output>`.
@@ -193,7 +196,7 @@ data class MetadataSet(
     val title: String? = null,
     val artist: String? = null,
     val album: String? = null,
-    val year: String? = null,
+    val year: String? = null,      // FFmpeg uses "date" key for year; ID3 TDRC tag
     val genre: String? = null,
     val comment: String? = null,
     val track: String? = null,
@@ -204,8 +207,8 @@ data class MetadataSet(
 
 `buildMetadataEdit(inputPath: String, outputPath: String, metadata: MetadataSet): String`
 - If `stripAll`: `-map_metadata -1`.
-- Each non-null field emits `-metadata <key>="<value>"`.
-- If `coverArtPath` is set: adds second input `-i <coverArtPath>`, maps all streams from input, maps video from cover, sets cover art metadata tags.
+- Each non-null field emits `-metadata <key>="<value>"`. Key mapping: `year` → `date` (FFmpeg's tag key for year; ID3 TDRC), all others use the lowercase field name directly.
+- If `coverArtPath` is set: adds second input `-i <coverArtPath>`, maps audio from input 0 and video (cover) from input 1, sets cover art metadata tags on stream `:v:0`.
 - Always `-c copy` (no re-encode — metadata is container-level).
 
 ---
@@ -265,26 +268,31 @@ Actions:
 
 The EFFECTS tab is a thin routing layer. `ConvertScreen` conditionally shows `WatermarkSubtitleScreen` when the EFFECTS tab is active, which internally uses `WatermarkViewModel` and `SubtitleViewModel` (separate from `ConvertViewModel`). `ConvertViewModel` itself is unchanged — the EFFECTS tab is purely additive.
 
+### 3.5 Shared input URI (intentional design decision)
+
+`WatermarkViewModel` and `SubtitleViewModel` each manage their own `inputUri`. This means switching between Watermark and Subtitles in the EFFECTS tab requires re-picking the file. This is intentional for v0.3: watermark and subtitle operations are independent (you apply watermark OR subtitles in one pass, not both simultaneously), so sharing state adds complexity without functional benefit. If combined watermark+subtitle in a single pass is needed later, a shared parent ViewModel or state holder can be introduced then.
+
 ---
 
 ## 4. UI Layer
 
 ### 4.1 ConvertScreen (modify)
 
-When `mode == VIDEO`, tabs change from `VIDEO | AUDIO | IMAGE | GIF` to `VIDEO | AUDIO | EFFECTS`:
+Tab bar is always four tabs: `VIDEO | AUDIO | EFFECTS | GIF`:
 ```
 FfSegmentedTabs(
-    tabs = if (uiState.mode == ConvertMode.VIDEO)
-        listOf("VIDEO", "AUDIO", "EFFECTS")
-    else
-        listOf("VIDEO", "AUDIO", "IMAGE", "GIF"),
+    tabs = listOf("VIDEO", "AUDIO", "EFFECTS", "GIF"),
+    disabledIndices = when (uiState.mode) {
+        ConvertMode.VIDEO -> setOf()        // all enabled
+        ConvertMode.AUDIO -> setOf(2)       // EFFECTS disabled in audio mode
+    },
     ...
 )
 ```
 
-When EFFECTS tab is selected (index 2 in video mode), show `WatermarkSubtitleScreen` instead of the normal Convert content.
+When EFFECTS tab is selected (index 2) and mode is VIDEO, show `WatermarkSubtitleScreen` instead of the normal Convert content. GIF tab (index 3) still routes to GifScreen as before.
 
-**Tab reset rule:** When the user switches between VIDEO and AUDIO modes via the mode tabs, the selected effects sub-tab resets to index 0. This prevents the EFFECTS tab from staying selected when switching to AUDIO mode (where EFFECTS is not shown) and landing on a stale state when switching back to VIDEO.
+**Tab reset rule:** When the user switches between VIDEO and AUDIO modes, the selected tab index resets to 0 (the mode tab itself). This prevents EFFECTS from staying selected when switching to AUDIO mode (where it's disabled).
 
 ### 4.2 WatermarkSubtitleScreen (new)
 
@@ -420,14 +428,15 @@ Add route `composable("metadata") { MetadataScreen() }` to `FormatFactoryApp` Na
 
 **Subtitle command builder tests:**
 - `buildSubtitleEmbed`: maps v+a+s; `-c copy -c:s mov_text` for MP4; `-c:s srt` for MKV.
-- `buildSubtitleBurnIn`: `-vf subtitles=...`; video re-encoded.
-- `buildSubtitleExtract`: `-map 0:s:0`; no video/audio flags.
+- `buildSubtitleBurnIn`: `-vf subtitles=...`; video re-encoded. **Must include a test with a path containing a space and a colon** (e.g. `/data/.../sub title (1).srt`) and verify the escaped output contains `\\:` and no unescaped spaces break the filter.
+- `buildSubtitleExtract`: `-map 0:s:0`; no video/audio flags. **Must include a test that verifies `.srt` extension is enforced** even when the caller provides a different extension.
 - `buildSubtitleRemove`: `-sn -c copy`.
 
 **Metadata command builder tests:**
 - `buildMetadataEdit`: non-null fields emit `-metadata key="value"`; null fields omitted.
+- **`year` field emits `-metadata date="..."` not `-metadata year="..."`** — verify the key mapping.
 - `stripAll = true`: emits `-map_metadata -1`.
-- Cover art: second `-i` for cover image; maps video from cover; sets cover metadata tags.
+- Cover art: `-map 0:a -map 1:v` (not `-map 0`); second `-i` for cover image; metadata tags on `:v:0`.
 - All fields null + no cover + no strip: command is just `-y -i input -c copy output`.
 
 ### Full build
@@ -442,6 +451,7 @@ Add route `composable("metadata") { MetadataScreen() }` to `FormatFactoryApp` Na
 
 - Video filters & effects (spec §2.8 — brightness, contrast, blur, sharpen, vignette, fade, speed, crop, pad, mirror/flip, sepia, grayscale). These are a separate subsystem.
 - Subtitle style customization (font family, size, outline color/width, shadow, alignment).
+- Multi-line watermark text (drawtext `\n` — stripped to spaces in v0.3, see §2.1).
 - Multi-language subtitle tracks (only one subtitle input per operation).
 - Batch metadata editing (metadata editor is one file at a time).
 - Watermark animation (fade in/out, movement).
