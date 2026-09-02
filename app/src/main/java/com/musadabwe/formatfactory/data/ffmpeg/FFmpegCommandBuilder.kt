@@ -330,4 +330,48 @@ object FFmpegCommandBuilder {
             .replace("[", "\\[")
             .replace("]", "\\]")
     }
+
+    data class MetadataSet(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val year: String? = null,
+        val genre: String? = null,
+        val comment: String? = null,
+        val track: String? = null,
+        val coverArtPath: String? = null,
+        val stripAll: Boolean = false
+    )
+
+    fun buildMetadataEdit(inputPath: String, outputPath: String, metadata: MetadataSet): String {
+        val arg = mutableListOf("-y", "-i", inputPath)
+        if (metadata.stripAll) {
+            arg.addAll(listOf("-map_metadata", "-1"))
+        } else {
+            metadata.coverArtPath?.let {
+                arg.addAll(listOf("-i", it, "-map", "0:a", "-map", "1:v"))
+            }
+            val pairs = mutableListOf<Pair<String, String>>()
+            metadata.title?.let { pairs += "title" to it }
+            metadata.artist?.let { pairs += "artist" to it }
+            metadata.album?.let { pairs += "album" to it }
+            // FFmpeg's tag key for year is "date" (ID3 TDRC).
+            metadata.year?.let { pairs += "date" to it }
+            metadata.genre?.let { pairs += "genre" to it }
+            metadata.comment?.let { pairs += "comment" to it }
+            metadata.track?.let { pairs += "track" to it }
+            pairs.forEach { (key, value) -> arg.addAll(listOf("-metadata", "$key=\"$value\"")) }
+            if (metadata.coverArtPath != null) {
+                arg.addAll(
+                    listOf(
+                        "-metadata:s:v:0", "title=\"Album Cover\"",
+                        "-metadata:s:v:0", "comment=\"Cover (front)\""
+                    )
+                )
+            }
+        }
+        arg.addAll(listOf("-c", "copy"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
 }

@@ -365,4 +365,71 @@ class FFmpegCommandBuilderTest {
         val cmd = FFmpegCommandBuilder.buildSubtitleRemove("/v.mp4", "/out.mp4")
         assertEquals("-y -i /v.mp4 -sn -c copy -movflags +faststart /out.mp4", cmd)
     }
+
+    @Test
+    fun metadataEdit_emitsNonNullFieldsOmitsNulls() {
+        val cmd = FFmpegCommandBuilder.buildMetadataEdit(
+            inputPath = "/in.mp3", outputPath = "/out.mp3",
+            metadata = FFmpegCommandBuilder.MetadataSet(
+                title = "My Title", artist = "Artist", album = "Album",
+                genre = "Rock", comment = "Comment", track = "7"
+            )
+        )
+        assertEquals(
+            "-y -i /in.mp3 -metadata title=\"My Title\" -metadata artist=\"Artist\" " +
+                "-metadata album=\"Album\" -metadata genre=\"Rock\" " +
+                "-metadata comment=\"Comment\" -metadata track=\"7\" -c copy /out.mp3",
+            cmd
+        )
+    }
+
+    @Test
+    fun metadataEdit_yearMapsToDateKey() {
+        val cmd = FFmpegCommandBuilder.buildMetadataEdit(
+            inputPath = "/in.mp3", outputPath = "/out.mp3",
+            metadata = FFmpegCommandBuilder.MetadataSet(year = "2024")
+        )
+        assertEquals("-y -i /in.mp3 -metadata date=\"2024\" -c copy /out.mp3", cmd)
+    }
+
+    @Test
+    fun metadataEdit_stripAllEmitsMapMetadata() {
+        val cmd = FFmpegCommandBuilder.buildMetadataEdit(
+            inputPath = "/in.mp3", outputPath = "/out.mp3",
+            metadata = FFmpegCommandBuilder.MetadataSet(stripAll = true)
+        )
+        assertEquals("-y -i /in.mp3 -map_metadata -1 -c copy /out.mp3", cmd)
+    }
+
+    @Test
+    fun metadataEdit_stripAllIgnoresOtherFields() {
+        val cmd = FFmpegCommandBuilder.buildMetadataEdit(
+            inputPath = "/in.mp3", outputPath = "/out.mp3",
+            metadata = FFmpegCommandBuilder.MetadataSet(title = "X", stripAll = true)
+        )
+        assertEquals("-y -i /in.mp3 -map_metadata -1 -c copy /out.mp3", cmd)
+    }
+
+    @Test
+    fun metadataEdit_withCoverArt_mapsAudioAndCoverOnly() {
+        val cmd = FFmpegCommandBuilder.buildMetadataEdit(
+            inputPath = "/in.mp4", outputPath = "/out.mp4",
+            metadata = FFmpegCommandBuilder.MetadataSet(title = "T", coverArtPath = "/cover.jpg")
+        )
+        assertEquals(
+            "-y -i /in.mp4 -i /cover.jpg -map 0:a -map 1:v " +
+                "-metadata title=\"T\" -metadata:s:v:0 title=\"Album Cover\" " +
+                "-metadata:s:v:0 comment=\"Cover (front)\" -c copy /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun metadataEdit_allEmpty_isCopyReMux() {
+        val cmd = FFmpegCommandBuilder.buildMetadataEdit(
+            inputPath = "/in.mp3", outputPath = "/out.mp3",
+            metadata = FFmpegCommandBuilder.MetadataSet()
+        )
+        assertEquals("-y -i /in.mp3 -c copy /out.mp3", cmd)
+    }
 }
