@@ -230,29 +230,29 @@ class StreamProbeTest {
     fun sameParams_singleStream_exactMatchIsTrue() {
         val a = video("h264", 1920, 1080)
         val b = video("h264", 1920, 1080)
-        assertTrue(StreamProbe.sameParams(listOf(a, b)))
+        assertTrue(StreamProbe.sameParamsStreams(listOf(a, b)))
     }
 
     @Test
     fun sameParams_anyParamMismatchIsFalse() {
-        assertFalse(StreamProbe.sameParams(listOf(video("h264", 1920, 1080), video("h265", 1920, 1080))))
-        assertFalse(StreamProbe.sameParams(listOf(video("h264", 1920, 1080), video("h264", 1280, 720))))
+        assertFalse(StreamProbe.sameParamsStreams(listOf(video("h264", 1920, 1080), video("h265", 1920, 1080))))
+        assertFalse(StreamProbe.sameParamsStreams(listOf(video("h264", 1920, 1080), video("h264", 1280, 720))))
     }
 
     @Test
     fun sameParams_anyNullIsFalse() {
-        assertFalse(StreamProbe.sameParams(listOf(video("h264", 1920, 1080), null)))
+        assertFalse(StreamProbe.sameParamsStreams(listOf(video("h264", 1920, 1080), null)))
     }
 
     @Test
     fun sameParams_allNullIsTrue() {
-        assertTrue(StreamProbe.sameParams(listOf(null, null)))
+        assertTrue(StreamProbe.sameParamsStreams(listOf(null, null)))
     }
 
     @Test
     fun sameParams_emptyOrSingleIsFalse() {
-        assertFalse(StreamProbe.sameParams(emptyList()))
-        assertFalse(StreamProbe.sameParams(listOf(video("h264", 1920, 1080))))
+        assertFalse(StreamProbe.sameParamsStreams(emptyList()))
+        assertFalse(StreamProbe.sameParamsStreams(listOf(video("h264", 1920, 1080))))
     }
 
     @Test
@@ -328,7 +328,7 @@ object StreamProbe {
         }
     }
 
-    fun sameParams(infos: List<StreamInfo?>): Boolean {
+    fun sameParamsStreams(infos: List<StreamInfo?>): Boolean {
         if (infos.size < 2) return false
         val present = infos.filterNotNull()
         if (present.isEmpty()) return true
@@ -349,10 +349,12 @@ object StreamProbe {
         if (results.any { it == null }) return false
         val valid = results.mapNotNull { it }
         if (valid.any { it.video == null && it.audio == null }) return false
-        return sameParams(valid.map { it.video }) && sameParams(valid.map { it.audio })
+        return sameParamsStreams(valid.map { it.video }) && sameParamsStreams(valid.map { it.audio })
     }
 }
 ```
+
+> **Correction vs first draft**: `fun sameParams(infos: List<StreamInfo?>)` and `fun sameParams(results: List<ProbeResult?>)` cannot overload — both erase to `sameParams(Ljava/util/List;)Z` (platform declaration clash). The granular `StreamInfo` comparator is named `sameParamsStreams`; the public `sameParams` accepts `List<ProbeResult?>` (used by Task 4 as `StreamProbe.sameParams(probes)`).
 
 - [ ] **Step 4: Run tests to verify they pass**
 
