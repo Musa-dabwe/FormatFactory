@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Format Factory — UI Wireframe</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --surface3: #2e2e2e;
+    --border: #333;
+    --accent: #00c896;
+    --accent2: #0084ff;
+    --text: #e8e8e8;
+    --text2: #999;
+    --text3: #666;
+    --red: #ff4d4d;
+    --yellow: #f5c518;
+    --radius: 8px;
+    --phone-w: 360px;
+    --phone-h: 720px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #080808;
+    color: var(--text);
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    padding: 40px 20px 80px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 22px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--text2);
+    font-size: 11px;
+    letter-spacing: 2px;
+    margin-bottom: 50px;
+  }
+
+  /* SECTION LABELS */
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin: 60px 0 20px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  /* SCREEN GRID */
+  .screens-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 40px;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  /* PHONE SHELL */
+  .phone-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .screen-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .phone {
+    width: var(--phone-w);
+    min-height: var(--phone-h);
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px 4px;
+    font-size: 10px;
+    color: var(--text2);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .status-right { display: flex; gap: 6px; }
+
+  /* TOP APP BAR */
+  .app-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .app-bar-title {
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: var(--text);
+  }
+  .app-bar-icons { display: flex; gap: 14px; color: var(--text2); font-size: 16px; }
+
+  /* SCREEN BODY */
+  .screen-body {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    display: flex;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 4px 10px;
+    font-size: 9px;
+    color: var(--text3);
+    gap: 4px;
+    cursor: pointer;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-item .nav-icon { font-size: 18px; }
+
+  /* SCROLL AREA */
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .scroll-area::-webkit-scrollbar { width: 3px; }
+  .scroll-area::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 2px;
+  }
+
+  /* FILE PICKER ZONE */
+  .file-zone {
+    border: 1px dashed var(--accent);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .file-zone .icon { font-size: 28px; color: var(--accent); }
+  .file-zone .label { font-size: 12px; color: var(--text2); }
+  .file-zone .hint { font-size: 10px; color: var(--text3); }
+
+  /* FILE CHIP */
+  .file-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    gap: 8px;
+  }
+  .file-chip .file-name { color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip .file-size { color: var(--text3); font-size: 10px; }
+  .file-chip .remove { color: var(--red); cursor: pointer; }
+
+  /* SEGMENT TABS */
+  .seg-tabs {
+    display: flex;
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg-tab {
+    flex: 1;
+    text-align: center;
+    padding: 6px 4px;
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--text2);
+    cursor: pointer;
+  }
+  .seg-tab.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: bold;
+  }
+
+  /* FORMAT CHIPS */
+  .format-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fmt-chip {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 10px;
+    color: var(--text2);
+    cursor: pointer;
+    background: var(--surface2);
+  }
+  .fmt-chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,200,150,0.08);
+  }
+
+  /* SLIDER ROW */
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text2);
+  }
+  .slider-track {
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    position: relative;
+  }
+  .slider-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    width: 40%;
+  }
+  .slider-thumb {
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    position: absolute;
+    top: -5px;
+    left: 38%;
+    border: 2px solid var(--bg);
+  }
+
+  /* DROPDOWN */
+  .dropdown {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text);
+  }
+  .dropdown .arrow { color: var(--text3); }
+
+  /* TOGGLE ROW */
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text2);
+    padding: 4px 0;
+  }
+  .toggle {
+    width: 34px;
+    height: 18px;
+    background: var(--surface3);
+    border-radius: 9px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: '';
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-radius: 50%;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: left 0.2s;
+  }
+  .toggle.on::after { left: 18px; }
+
+  /* BUTTON */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: inherit;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border: none;
+    text-transform: uppercase;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-secondary { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+  .btn-danger { background: transparent; border: 1px solid var(--red); color: var(--red); }
+  .btn-small { padding: 7px 12px; font-size: 10px; border-radius: 6px; }
+
+  /* PROGRESS BAR */
+  .progress-bar {
+    height: 6px;
+    background: var(--surface3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 3px;
+  }
+
+  /* TRIM TIMELINE */
+  .timeline {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    height: 56px;
+    position: relative;
+    overflow: hidden;
+  }
+  .timeline-waveform {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+  }
+  .waveform-bar {
+    flex: 1;
+    background: var(--surface3);
+    border-radius: 1px;
+    min-height: 4px;
+  }
+  .trim-region {
+    position: absolute;
+    top: 0;
+    left: 20%;
+    width: 55%;
+    height: 100%;
+    background: rgba(0,200,150,0.15);
+    border-left: 2px solid var(--accent);
+    border-right: 2px solid var(--accent);
+  }
+  .trim-handle {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 28px;
+    background: var(--accent);
+    border-radius: 3px;
+  }
+  .trim-handle.left { left: -5px; }
+  .trim-handle.right { right: -5px; }
+  .timeline-cursor {
+    position: absolute;
+    top: 0;
+    left: 40%;
+    width: 1px;
+    height: 100%;
+    background: white;
+    opacity: 0.6;
+  }
+
+  /* TIME INPUTS */
+  .time-inputs {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .time-box {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .time-box .label { font-size: 9px; color: var(--text3); margin-bottom: 2px; }
+  .time-box .value { font-size: 13px; color: var(--accent); letter-spacing: 1px; }
+  .time-sep { color: var(--text3); font-size: 14px; }
+
+  /* FILTER GRID */
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .filter-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 9px;
+    color: var(--text2);
+    cursor: pointer;
+  }
+  .filter-item.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .filter-item .icon { font-size: 16px; display: block; margin-bottom: 4px; }
+
+  /* LIST ITEMS */
+  .list-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .list-item .li-icon { font-size: 18px; flex-shrink: 0; }
+  .list-item .li-body { flex: 1; }
+  .list-item .li-title { font-size: 12px; color: var(--text); }
+  .list-item .li-sub { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .list-item .li-badge {
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  .badge-done { background: rgba(0,200,150,0.15); color: var(--accent); }
+  .badge-queue { background: rgba(0,132,255,0.15); color: var(--accent2); }
+  .badge-err { background: rgba(255,77,77,0.15); color: var(--red); }
+
+  /* MERGE LIST */
+  .merge-list { display: flex; flex-direction: column; gap: 6px; }
+  .merge-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  .merge-item .drag { color: var(--text3); cursor: grab; }
+  .merge-item .filename { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .merge-item .duration { color: var(--text3); font-size: 10px; flex-shrink: 0; }
+
+  /* PRESET CARDS */
+  .preset-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .preset-card:hover { border-color: var(--accent); }
+  .preset-icon { font-size: 22px; }
+  .preset-body { flex: 1; }
+  .preset-name { font-size: 12px; color: var(--text); }
+  .preset-desc { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .preset-arrow { color: var(--text3); }
+
+  /* HISTORY */
+  .hist-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  .hist-thumb {
+    width: 44px;
+    height: 44px;
+    background: var(--surface3);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .hist-body { flex: 1; }
+  .hist-name { font-size: 11px; color: var(--text); }
+  .hist-meta { font-size: 9px; color: var(--text3); margin-top: 2px; }
+
+  /* ANNOTATION */
+  .annotation {
+    position: relative;
+  }
+  .ann-line {
+    position: absolute;
+    background: var(--yellow);
+    opacity: 0.7;
+  }
+  .ann-label {
+    font-size: 9px;
+    color: var(--yellow);
+    background: rgba(245,197,24,0.1);
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 3px;
+    padding: 2px 5px;
+    position: absolute;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+  }
+
+  /* SEPARATOR */
+  .sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+  /* THUMBNAIL STRIP */
+  .thumb-strip {
+    display: flex;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .thumb-cell {
+    width: 52px;
+    height: 36px;
+    background: var(--surface3);
+    border-radius: 4px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: var(--text3);
+  }
+
+  /* LOG */
+  .log-box {
+    background: #0a0a0a;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 9px;
+    color: #5c8;
+    line-height: 1.7;
+    max-height: 80px;
+    overflow: hidden;
+  }
+
+  /* WATERMARK OVERLAY PREVIEW */
+  .preview-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .preview-box .preview-icon { font-size: 30px; color: var(--text3); }
+  .preview-box .watermark-badge {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    background: rgba(0,200,150,0.3);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 9px;
+    color: var(--accent);
+  }
+
+  /* RESPONSIVE SCROLL */
+  .h-scroll {
+    display: flex;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+  .h-scroll::-webkit-scrollbar { height: 2px; }
+  .h-scroll::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* INFO ROW */
+  .info-row {
+    display: flex;
+    gap: 8px;
+  }
+  .info-cell {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .info-cell .ic-val { font-size: 13px; color: var(--accent); }
+  .info-cell .ic-label { font-size: 9px; color: var(--text3); margin-top: 2px; }
+
+  /* EQ BARS */
+  .eq-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 40px;
+  }
+  .eq-bar { flex: 1; background: var(--accent); border-radius: 2px 2px 0 0; opacity: 0.7; }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin: 30px auto 0;
+    max-width: 600px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text3); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<h1>Format Factory</h1>
+<div class="subtitle">UI Wireframe · All Features · Android App</div>
+
+<!-- ═══════════════════════════════ SCREEN 1 ═══════════════════════════════ -->
+<div class="section-label">01 — Home / Convert</div>
+<div class="screens-grid">
+
+  <div class="phone-wrap">
+    <div class="screen-title">1A · Video Convert</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">FORMAT FACTORY</div>
+        <div class="app-bar-icons"><span>⚙</span><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+
+          <!-- File Pick -->
+          <div class="file-zone">
+            <div class="icon">📁</div>
+            <div class="label">Tap to select video</div>
+            <div class="hint">MP4 · MKV · AVI · MOV · FLV · WEBM · TS</div>
+          </div>
+
+          <!-- Mode Tabs -->
+          <div class="seg-tabs">
+            <div class="seg-tab active">Video</div>
+            <div class="seg-tab">Audio</div>
+            <div class="seg-tab">Image</div>
+            <div class="seg-tab">GIF</div>
+          </div>
+
+          <!-- Output Format -->
+          <div class="card">
+            <div class="card-title">Output Format</div>
+            <div class="format-grid">
+              <div class="fmt-chip active">MP4</div><div class="fmt-chip">MKV</div>
+              <div class="fmt-chip">AVI</div><div class="fmt-chip">MOV</div>
+              <div class="fmt-chip">WEBM</div><div class="fmt-chip">TS</div>
+              <div class="fmt-chip">M4V</div><div class="fmt-chip">FLV</div>
+            </div>
+          </div>
+
+          <!-- Video Settings -->
+          <div class="card">
+            <div class="card-title">Video Settings</div>
+            <div class="dropdown"><span>Codec: H.264 (libx264)</span><span class="arrow">▾</span></div>
+            <div class="dropdown"><span>Resolution: 1080p (1920×1080)</span><span class="arrow">▾</span></div>
+            <div class="dropdown"><span>Frame Rate: 30 fps</span><span class="arrow">▾</span></div>
+            <div class="dropdown"><span>Aspect Ratio: 16:9</span><span class="arrow">▾</span></div>
+            <div class="slider-row">
+              <div class="slider-header"><span>CRF Quality</span><span style="color:var(--accent)">23</span></div>
+              <div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div>
+              <div class="slider-header"><span>Best</span><span>Smallest</span></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Bitrate (kbps)</span><span style="color:var(--accent)">2000k</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+            </div>
+            <div class="dropdown"><span>Speed Preset: Fast</span><span class="arrow">▾</span></div>
+            <div class="toggle-row"><span>Two-Pass Encoding</span><div class="toggle"></div></div>
+            <div class="toggle-row"><span>Hardware Acceleration (MediaCodec)</span><div class="toggle on"></div></div>
+            <div class="dropdown"><span>Rotation: None</span><span class="arrow">▾</span></div>
+            <div class="toggle-row"><span>Deinterlace</span><div class="toggle"></div></div>
+          </div>
+
+          <!-- Audio Settings -->
+          <div class="card">
+            <div class="card-title">Audio Settings</div>
+            <div class="dropdown"><span>Codec: AAC</span><span class="arrow">▾</span></div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Bitrate</span><span style="color:var(--accent)">192k</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:55%"></div><div class="slider-thumb" style="left:53%"></div></div>
+            </div>
+            <div class="dropdown"><span>Sample Rate: 44100 Hz</span><span class="arrow">▾</span></div>
+            <div class="dropdown"><span>Channels: Stereo</span><span class="arrow">▾</span></div>
+            <div class="toggle-row"><span>Strip Audio</span><div class="toggle"></div></div>
+          </div>
+
+          <!-- Web Optimized -->
+          <div class="card">
+            <div class="card-title">Output Options</div>
+            <div class="toggle-row"><span>Web Optimized (+faststart)</span><div class="toggle on"></div></div>
+            <div class="toggle-row"><span>Strip Metadata</span><div class="toggle"></div></div>
+            <div class="dropdown"><span>Output Folder: /Movies/FormatFactory/</span><span class="arrow">▾</span></div>
+          </div>
+
+          <button class="btn btn-primary">▶  Convert</button>
+
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item active"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1B: Audio Convert -->
+  <div class="phone-wrap">
+    <div class="screen-title">1B · Audio Convert</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">FORMAT FACTORY</div>
+        <div class="app-bar-icons"><span>⚙</span><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+
+          <div class="file-zone">
+            <div class="icon">🎵</div>
+            <div class="label">Tap to select audio or video</div>
+            <div class="hint">MP3 · AAC · OGG · FLAC · WAV · M4A · OPUS</div>
+          </div>
+
+          <div class="seg-tabs">
+            <div class="seg-tab">Video</div>
+            <div class="seg-tab active">Audio</div>
+            <div class="seg-tab">Image</div>
+            <div class="seg-tab">GIF</div>
+          </div>
+
+          <!-- Output format -->
+          <div class="card">
+            <div class="card-title">Output Format</div>
+            <div class="format-grid">
+              <div class="fmt-chip active">MP3</div><div class="fmt-chip">AAC</div>
+              <div class="fmt-chip">OGG</div><div class="fmt-chip">FLAC</div>
+              <div class="fmt-chip">WAV</div><div class="fmt-chip">M4A</div>
+              <div class="fmt-chip">OPUS</div><div class="fmt-chip">WMA</div>
+            </div>
+          </div>
+
+          <!-- Audio quality -->
+          <div class="card">
+            <div class="card-title">Quality Settings</div>
+            <div class="dropdown"><span>Codec: libmp3lame</span><span class="arrow">▾</span></div>
+            <div class="seg-tabs">
+              <div class="seg-tab active">CBR</div>
+              <div class="seg-tab">VBR</div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Bitrate</span><span style="color:var(--accent)">192 kbps</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:60%"></div><div class="slider-thumb" style="left:58%"></div></div>
+              <div class="slider-header"><span>64k</span><span>320k</span></div>
+            </div>
+            <div class="dropdown"><span>Sample Rate: 44100 Hz</span><span class="arrow">▾</span></div>
+            <div class="dropdown"><span>Channels: Stereo</span><span class="arrow">▾</span></div>
+          </div>
+
+          <!-- Audio Filters -->
+          <div class="card">
+            <div class="card-title">Audio Filters</div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Volume</span><span style="color:var(--accent)">0 dB</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+              <div class="slider-header"><span>-20 dB</span><span>+20 dB</span></div>
+            </div>
+            <div class="toggle-row"><span>Normalize (EBU R128)</span><div class="toggle on"></div></div>
+            <div class="toggle-row"><span>Noise Reduction</span><div class="toggle"></div></div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Tempo</span><span style="color:var(--accent)">1.0×</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+              <div class="slider-header"><span>0.5×</span><span>2.0×</span></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Pitch Shift</span><span style="color:var(--accent)">0 st</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+            </div>
+            <!-- EQ -->
+            <div class="card-title" style="margin-top:4px">Equalizer</div>
+            <div class="eq-bars">
+              <div class="eq-bar" style="height:30%"></div>
+              <div class="eq-bar" style="height:50%"></div>
+              <div class="eq-bar" style="height:70%"></div>
+              <div class="eq-bar" style="height:90%"></div>
+              <div class="eq-bar" style="height:60%"></div>
+              <div class="eq-bar" style="height:40%"></div>
+              <div class="eq-bar" style="height:55%"></div>
+              <div class="eq-bar" style="height:35%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text3);margin-top:3px">
+              <span>60Hz</span><span>250Hz</span><span>1kHz</span><span>4kHz</span><span>8kHz</span><span>12kHz</span><span>16kHz</span><span>20kHz</span>
+            </div>
+          </div>
+
+          <button class="btn btn-primary">▶  Convert Audio</button>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item active"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════ SCREEN 2 ═══════════════════════════════ -->
+<div class="section-label">02 — Trim & Cut</div>
+<div class="screens-grid">
+
+  <div class="phone-wrap">
+    <div class="screen-title">2A · Trim (Video/Audio)</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">TRIM & CUT</div>
+        <div class="app-bar-icons"><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+
+          <div class="file-chip">
+            <span class="file-name">📹 interview_raw.mp4</span>
+            <span class="file-size">247 MB</span>
+            <span class="remove">✕</span>
+          </div>
+
+          <!-- Video Preview + Thumbnails -->
+          <div class="preview-box" style="height:130px">
+            <span class="preview-icon" style="font-size:40px">▶</span>
+            <div style="position:absolute;bottom:6px;left:6px;font-size:9px;color:var(--text2)">00:02:14 / 00:08:42</div>
+          </div>
+          <div class="thumb-strip">
+            <div class="thumb-cell">🖼</div><div class="thumb-cell">🖼</div>
+            <div class="thumb-cell">🖼</div><div class="thumb-cell">🖼</div>
+            <div class="thumb-cell">🖼</div><div class="thumb-cell">🖼</div>
+          </div>
+
+          <!-- Timeline -->
+          <div class="card">
+            <div class="card-title">Timeline</div>
+            <div class="timeline">
+              <div class="timeline-waveform">
+                <div class="waveform-bar" style="height:20%"></div><div class="waveform-bar" style="height:40%"></div>
+                <div class="waveform-bar" style="height:70%"></div><div class="waveform-bar" style="height:90%"></div>
+                <div class="waveform-bar" style="height:55%"></div><div class="waveform-bar" style="height:35%"></div>
+                <div class="waveform-bar" style="height:80%"></div><div class="waveform-bar" style="height:60%"></div>
+                <div class="waveform-bar" style="height:45%"></div><div class="waveform-bar" style="height:75%"></div>
+                <div class="waveform-bar" style="height:30%"></div><div class="waveform-bar" style="height:50%"></div>
+                <div class="waveform-bar" style="height:85%"></div><div class="waveform-bar" style="height:40%"></div>
+                <div class="waveform-bar" style="height:65%"></div><div class="waveform-bar" style="height:25%"></div>
+              </div>
+              <div class="trim-region">
+                <div class="trim-handle left"></div>
+                <div class="trim-handle right"></div>
+              </div>
+              <div class="timeline-cursor"></div>
+            </div>
+          </div>
+
+          <!-- Time inputs -->
+          <div class="time-inputs">
+            <div class="time-box">
+              <div class="label">Start</div>
+              <div class="value">00:01:30</div>
+            </div>
+            <div class="time-sep">→</div>
+            <div class="time-box">
+              <div class="label">End</div>
+              <div class="value">00:06:00</div>
+            </div>
+            <div class="time-box">
+              <div class="label">Duration</div>
+              <div class="value" style="color:var(--text2)">04:30</div>
+            </div>
+          </div>
+
+          <!-- Encode mode -->
+          <div class="card">
+            <div class="card-title">Cut Mode</div>
+            <div class="seg-tabs">
+              <div class="seg-tab active">Fast (Stream Copy)</div>
+              <div class="seg-tab">Precise (Re-encode)</div>
+            </div>
+            <div style="font-size:10px;color:var(--text3);margin-top:4px">Stream copy is instant but may be off by a keyframe. Re-encode is frame-accurate.</div>
+          </div>
+
+          <!-- Multi-segment -->
+          <div class="card">
+            <div class="card-title">Segments (Multi-Cut)</div>
+            <div class="list-item" style="padding:7px 10px">
+              <div class="li-body"><div class="li-title">Segment 1: 00:00:00 → 00:01:30</div></div>
+              <span style="color:var(--red);font-size:12px">✕</span>
+            </div>
+            <div class="list-item" style="padding:7px 10px;border-color:var(--accent)">
+              <div class="li-body"><div class="li-title">Segment 2: 00:01:30 → 00:06:00</div></div>
+              <span style="color:var(--red);font-size:12px">✕</span>
+            </div>
+            <button class="btn btn-secondary btn-small" style="margin-top:4px">+ Add Segment</button>
+          </div>
+
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary" style="flex:1">Preview</button>
+            <button class="btn btn-primary" style="flex:2">✂  Trim</button>
+          </div>
+
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item active"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════ SCREEN 3 ═══════════════════════════════ -->
+<div class="section-label">03 — Merge & Combine</div>
+<div class="screens-grid">
+
+  <div class="phone-wrap">
+    <div class="screen-title">3A · Merge Files</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">MERGE & COMBINE</div>
+        <div class="app-bar-icons"><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+
+          <!-- Merge mode -->
+          <div class="card">
+            <div class="card-title">Merge Mode</div>
+            <div class="seg-tabs">
+              <div class="seg-tab active">Concat</div>
+              <div class="seg-tab">Add Audio</div>
+              <div class="seg-tab">Side by Side</div>
+              <div class="seg-tab">PiP</div>
+            </div>
+          </div>
+
+          <!-- File list -->
+          <div class="card">
+            <div class="card-title">Files (drag to reorder)</div>
+            <div class="merge-list">
+              <div class="merge-item">
+                <span class="drag">⠿</span>
+                <span style="font-size:14px">📹</span>
+                <span class="filename">clip_01.mp4</span>
+                <span class="duration">00:01:22</span>
+                <span style="color:var(--red)">✕</span>
+              </div>
+              <div class="merge-item">
+                <span class="drag">⠿</span>
+                <span style="font-size:14px">📹</span>
+                <span class="filename">clip_02.mp4</span>
+                <span class="duration">00:00:48</span>
+                <span style="color:var(--red)">✕</span>
+              </div>
+              <div class="merge-item">
+                <span class="drag">⠿</span>
+                <span style="font-size:14px">📹</span>
+                <span class="filename">clip_03.mp4</span>
+                <span class="duration">00:02:05</span>
+                <span style="color:var(--red)">✕</span>
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-small" style="margin-top:6px">+ Add File</button>
+          </div>
+
+          <!-- Concat options -->
+          <div class="card">
+            <div class="card-title">Concat Settings</div>
+            <div class="seg-tabs">
+              <div class="seg-tab active">Same Format (Fast)</div>
+              <div class="seg-tab">Mixed Format</div>
+            </div>
+            <div style="font-size:10px;color:var(--text3);margin-top:4px">Same format uses concat demuxer (no re-encode). Mixed format re-encodes all clips.</div>
+            <div class="toggle-row"><span>Add Crossfade Transition</span><div class="toggle"></div></div>
+          </div>
+
+          <!-- Overlay / PiP options (contextual) -->
+          <div class="card">
+            <div class="card-title">Stack / Overlay Options</div>
+            <div class="dropdown"><span>Position: Bottom-Right</span><span class="arrow">▾</span></div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Overlay Size</span><span style="color:var(--accent)">30%</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:30%"></div><div class="slider-thumb" style="left:28%"></div></div>
+            </div>
+          </div>
+
+          <!-- Total info -->
+          <div class="info-row">
+            <div class="info-cell"><div class="ic-val">3</div><div class="ic-label">Clips</div></div>
+            <div class="info-cell"><div class="ic-val">04:15</div><div class="ic-label">Total</div></div>
+            <div class="info-cell"><div class="ic-val">~340 MB</div><div class="ic-label">Est. Size</div></div>
+          </div>
+
+          <button class="btn btn-primary">⊕  Merge</button>
+
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item active"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════ SCREEN 4 ═══════════════════════════════ -->
+<div class="section-label">04 — Batch Queue</div>
+<div class="screens-grid">
+
+  <div class="phone-wrap">
+    <div class="screen-title">4A · Batch Queue</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">BATCH QUEUE</div>
+        <div class="app-bar-icons"><span>+</span><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+
+          <!-- Running job -->
+          <div class="card" style="border-color:var(--accent)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div style="font-size:11px;color:var(--text)">📹 documentary_raw.mp4</div>
+              <div class="li-badge badge-queue">Running</div>
+            </div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:8px">Convert → MP4 H.264 1080p</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:63%"></div></div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:9px;color:var(--text3)">
+              <span>63% complete</span><span>ETA: 1m 24s</span>
+            </div>
+            <div class="log-box" style="margin-top:8px">
+              frame= 1890 fps=28.4 q=23.0 size= 14520kB time=00:01:03.00 bitrate=1886.4kbits/s speed=0.947x
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <button class="btn btn-danger btn-small" style="flex:1">⏹ Cancel</button>
+              <button class="btn btn-secondary btn-small" style="flex:1">📋 Full Log</button>
+            </div>
+          </div>
+
+          <!-- Queued jobs -->
+          <div class="list-item">
+            <div class="li-icon">🎵</div>
+            <div class="li-body">
+              <div class="li-title">podcast_ep12.wav</div>
+              <div class="li-sub">Convert → MP3 192kbps · Normalize</div>
+            </div>
+            <div class="li-badge badge-queue">Queue</div>
+          </div>
+
+          <div class="list-item">
+            <div class="li-icon">📹</div>
+            <div class="li-body">
+              <div class="li-title">clip_montage.mkv</div>
+              <div class="li-sub">Convert → MP4 720p</div>
+            </div>
+            <div class="li-badge badge-queue">Queue</div>
+          </div>
+
+          <!-- Done -->
+          <div class="list-item">
+            <div class="li-icon">✅</div>
+            <div class="li-body">
+              <div class="li-title">interview_cut.mp4</div>
+              <div class="li-sub">Trim 00:01:30 → 00:06:00 · 4.3 MB</div>
+            </div>
+            <div class="li-badge badge-done">Done</div>
+          </div>
+
+          <!-- Error -->
+          <div class="list-item" style="border-color:var(--red)">
+            <div class="li-icon">⚠️</div>
+            <div class="li-body">
+              <div class="li-title">corrupt_file.avi</div>
+              <div class="li-sub" style="color:var(--red)">Invalid data found at stream</div>
+            </div>
+            <div class="li-badge badge-err">Error</div>
+          </div>
+
+          <!-- Output naming -->
+          <div class="card">
+            <div class="card-title">Output Naming Template</div>
+            <div class="dropdown"><span>{filename}_{format}_{resolution}</span><span class="arrow">▾</span></div>
+            <div style="font-size:9px;color:var(--text3);margin-top:4px">Preview: documentary_raw_mp4_1080p.mp4</div>
+          </div>
+
+          <button class="btn btn-secondary">+ Add Job</button>
+
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item active"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════ SCREEN 5 ═══════════════════════════════ -->
+<div class="section-label">05 — Filters, Watermark & Effects</div>
+<div class="screens-grid">
+
+  <div class="phone-wrap">
+    <div class="screen-title">5A · Video Filters</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">FILTERS & EFFECTS</div>
+        <div class="app-bar-icons"><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+
+          <div class="preview-box" style="height:110px">
+            <span class="preview-icon">🎬</span>
+          </div>
+
+          <!-- Filter presets -->
+          <div class="card">
+            <div class="card-title">Visual Preset</div>
+            <div class="filter-grid">
+              <div class="filter-item active"><span class="icon">✦</span>Original</div>
+              <div class="filter-item"><span class="icon">⬜</span>Grayscale</div>
+              <div class="filter-item"><span class="icon">🟫</span>Sepia</div>
+              <div class="filter-item"><span class="icon">◎</span>Vignette</div>
+              <div class="filter-item"><span class="icon">☁</span>Blur</div>
+              <div class="filter-item"><span class="icon">◈</span>Sharpen</div>
+            </div>
+          </div>
+
+          <!-- Adjustments -->
+          <div class="card">
+            <div class="card-title">Adjustments</div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Brightness</span><span style="color:var(--accent)">0.0</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Contrast</span><span style="color:var(--accent)">1.0</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Saturation</span><span style="color:var(--accent)">1.0</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:48%"></div></div>
+            </div>
+          </div>
+
+          <!-- Motion -->
+          <div class="card">
+            <div class="card-title">Motion</div>
+            <div class="dropdown"><span>Speed: 1.0× (Normal)</span><span class="arrow">▾</span></div>
+            <div class="toggle-row"><span>Fade In (30 frames)</span><div class="toggle on"></div></div>
+            <div class="toggle-row"><span>Fade Out (30 frames)</span><div class="toggle on"></div></div>
+          </div>
+
+          <!-- Crop & Pad -->
+          <div class="card">
+            <div class="card-title">Crop & Pad</div>
+            <div class="dropdown"><span>Crop: 640×480 at (100, 50)</span><span class="arrow">▾</span></div>
+            <div class="dropdown"><span>Pad: 1920×1080 (Letterbox)</span><span class="arrow">▾</span></div>
+          </div>
+
+          <!-- Watermark -->
+          <div class="card">
+            <div class="card-title">Watermark / Overlay</div>
+            <div class="seg-tabs">
+              <div class="seg-tab active">Image</div>
+              <div class="seg-tab">Text</div>
+              <div class="seg-tab">Timestamp</div>
+            </div>
+            <div class="preview-box" style="height:70px;margin-top:6px">
+              <span class="preview-icon" style="font-size:22px">🎬</span>
+              <div class="watermark-badge">FF LOGO</div>
+            </div>
+            <div class="dropdown"><span>Position: Bottom-Right</span><span class="arrow">▾</span></div>
+            <div class="slider-row">
+              <div class="slider-header"><span>Opacity</span><span style="color:var(--accent)">70%</span></div>
+              <div class="slider-track"><div class="slider-fill" style="width:70%"></div><div class="slider-thumb" style="left:68%"></div></div>
+            </div>
+          </div>
+
+          <!-- Subtitles -->
+          <div class="card">
+            <div class="card-title">Subtitles</div>
+            <div class="seg-tabs">
+              <div class="seg-tab active">Soft (embed)</div>
+              <div class="seg-tab">Hard (burn-in)</div>
+              <div class="seg-tab">Extract</div>
+              <div class="seg-tab">Remove</div>
+            </div>
+            <div class="file-chip" style="margin-top:6px">
+              <span class="file-name">📄 subtitles.srt</span>
+              <span class="remove">✕</span>
+            </div>
+          </div>
+
+          <button class="btn btn-primary">Apply & Export</button>
+
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item active"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════ SCREEN 6 ═══════════════════════════════ -->
+<div class="section-label">06 — More: Presets · Metadata · Thumbnails · GIF · History</div>
+<div class="screens-grid">
+
+  <!-- Presets -->
+  <div class="phone-wrap">
+    <div class="screen-title">6A · Presets</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">PRESETS</div>
+        <div class="app-bar-icons"><span>+</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:4px">BUILT-IN</div>
+          <div class="preset-card">
+            <div class="preset-icon">📱</div>
+            <div class="preset-body">
+              <div class="preset-name">WhatsApp Video</div>
+              <div class="preset-desc">MP4 H.264 · 720p · 2 min max · AAC 128k</div>
+            </div>
+            <div class="preset-arrow">›</div>
+          </div>
+          <div class="preset-card">
+            <div class="preset-icon">▶️</div>
+            <div class="preset-body">
+              <div class="preset-name">YouTube 1080p</div>
+              <div class="preset-desc">MP4 H.264 · 1080p · 8 Mbps · AAC 192k</div>
+            </div>
+            <div class="preset-arrow">›</div>
+          </div>
+          <div class="preset-card">
+            <div class="preset-icon">💿</div>
+            <div class="preset-body">
+              <div class="preset-name">Audio CD Quality</div>
+              <div class="preset-desc">WAV 16-bit · 44100 Hz · Stereo</div>
+            </div>
+            <div class="preset-arrow">›</div>
+          </div>
+          <div class="preset-card">
+            <div class="preset-icon">📞</div>
+            <div class="preset-body">
+              <div class="preset-name">Ringtone</div>
+              <div class="preset-desc">MP3 128k · Mono · Max 30s trim</div>
+            </div>
+            <div class="preset-arrow">›</div>
+          </div>
+          <div class="preset-card">
+            <div class="preset-icon">🌀</div>
+            <div class="preset-body">
+              <div class="preset-name">GIF from Clip</div>
+              <div class="preset-desc">480px · 10fps · Palette optimized</div>
+            </div>
+            <div class="preset-arrow">›</div>
+          </div>
+
+          <div style="font-size:10px;color:var(--text3);margin:8px 0 4px">CUSTOM</div>
+          <div class="preset-card">
+            <div class="preset-icon">⭐</div>
+            <div class="preset-body">
+              <div class="preset-name">My Podcast Export</div>
+              <div class="preset-desc">MP3 192k · Normalize · Noise reduce</div>
+            </div>
+            <div class="preset-arrow">›</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button class="btn btn-secondary btn-small" style="flex:1">📤 Export JSON</button>
+            <button class="btn btn-secondary btn-small" style="flex:1">📥 Import JSON</button>
+          </div>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item active"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Metadata -->
+  <div class="phone-wrap">
+    <div class="screen-title">6B · Metadata Editor</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">METADATA</div>
+        <div class="app-bar-icons"><span>⋮</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+          <div class="file-chip">
+            <span class="file-name">🎵 track_01.mp3</span>
+            <span class="file-size">8.2 MB</span>
+          </div>
+
+          <div class="card">
+            <div class="card-title">File Info (Read-only)</div>
+            <div class="info-row">
+              <div class="info-cell"><div class="ic-val">MP3</div><div class="ic-label">Format</div></div>
+              <div class="info-cell"><div class="ic-val">192k</div><div class="ic-label">Bitrate</div></div>
+              <div class="info-cell"><div class="ic-val">03:42</div><div class="ic-label">Duration</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Editable Tags</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="dropdown"><span>Title: My Song Title</span><span class="arrow">✏</span></div>
+              <div class="dropdown"><span>Artist: Artist Name</span><span class="arrow">✏</span></div>
+              <div class="dropdown"><span>Album: Album Name</span><span class="arrow">✏</span></div>
+              <div class="dropdown"><span>Year: 2024</span><span class="arrow">✏</span></div>
+              <div class="dropdown"><span>Genre: Afro</span><span class="arrow">✏</span></div>
+              <div class="dropdown"><span>Comment: —</span><span class="arrow">✏</span></div>
+              <div class="dropdown"><span>Track: 1</span><span class="arrow">✏</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Cover Art</div>
+            <div class="preview-box" style="height:80px">
+              <span class="preview-icon">🖼</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <button class="btn btn-secondary btn-small" style="flex:1">Change</button>
+              <button class="btn btn-danger btn-small" style="flex:1">Remove</button>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <span>Strip all metadata on export</span>
+            <div class="toggle"></div>
+          </div>
+
+          <button class="btn btn-primary">Save Metadata</button>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item active"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="phone-wrap">
+    <div class="screen-title">6C · History</div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><div class="status-right"><span>▲▼</span><span>🔋</span></div></div>
+      <div class="app-bar">
+        <div class="app-bar-title">HISTORY</div>
+        <div class="app-bar-icons"><span>🗑</span></div>
+      </div>
+      <div class="screen-body">
+        <div class="scroll-area">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:4px">TODAY</div>
+          <div class="hist-item">
+            <div class="hist-thumb">📹</div>
+            <div class="hist-body">
+              <div class="hist-name">documentary_raw.mp4 → MP4 1080p</div>
+              <div class="hist-meta">14:32 · 247 MB → 98 MB · 4m 12s</div>
+            </div>
+            <div class="li-badge badge-done">✓</div>
+          </div>
+          <div class="hist-item">
+            <div class="hist-thumb">✂️</div>
+            <div class="hist-body">
+              <div class="hist-name">interview_raw.mp4 → Trim</div>
+              <div class="hist-meta">12:05 · 00:01:30 → 00:06:00</div>
+            </div>
+            <div class="li-badge badge-done">✓</div>
+          </div>
+          <div style="font-size:10px;color:var(--text3);margin:8px 0 4px">YESTERDAY</div>
+          <div class="hist-item">
+            <div class="hist-thumb">🎵</div>
+            <div class="hist-body">
+              <div class="hist-name">podcast_ep12.wav → MP3 192k</div>
+              <div class="hist-meta">20:14 · 8.2 MB → 3.1 MB</div>
+            </div>
+            <div class="li-badge badge-done">✓</div>
+          </div>
+          <div class="hist-item">
+            <div class="hist-thumb">🌀</div>
+            <div class="hist-body">
+              <div class="hist-name">clip.mp4 → GIF</div>
+              <div class="hist-meta">18:50 · 480px 10fps · 2.4 MB</div>
+            </div>
+            <div class="li-badge badge-done">✓</div>
+          </div>
+          <div class="hist-item" style="border-color:var(--red)">
+            <div class="hist-thumb">⚠️</div>
+            <div class="hist-body">
+              <div class="hist-name">corrupt_file.avi</div>
+              <div class="hist-meta" style="color:var(--red)">Invalid data found at stream</div>
+            </div>
+            <div class="li-badge badge-err">✕</div>
+          </div>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><span class="nav-icon">⚡</span>Convert</div>
+        <div class="nav-item"><span class="nav-icon">✂</span>Trim</div>
+        <div class="nav-item"><span class="nav-icon">⊕</span>Merge</div>
+        <div class="nav-item"><span class="nav-icon">📋</span>Batch</div>
+        <div class="nav-item active"><span class="nav-icon">☰</span>More</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════ LEGEND ═══════════ -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Active / Selected state</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>In-progress state</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Error / Danger state</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--surface)"></div>Card / Surface</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--surface3)"></div>Input / Control</div>
+</div>
+<div style="text-align:center;margin-top:20px;font-size:10px;color:var(--text3);letter-spacing:1px">
+  FORMAT FACTORY · UI WIREFRAME v0.1 · ALL SCREENS
+</div>
+
+</body>
+</html>
