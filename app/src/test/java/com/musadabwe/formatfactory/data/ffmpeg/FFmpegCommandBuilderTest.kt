@@ -294,4 +294,75 @@ class FFmpegCommandBuilderTest {
             cmd
         )
     }
+
+    @Test
+    fun subtitleEmbed_mp4_usesMovText() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleEmbed(
+            videoPath = "/v.mp4", subtitlePath = "/sub.srt",
+            outputPath = "/out.mp4", outputIsMp4 = true
+        )
+        assertEquals(
+            "-y -i /v.mp4 -i /sub.srt -map 0:v -map 0:a -map 1:s -c copy " +
+                "-c:s mov_text -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun subtitleEmbed_mkv_usesSrtCodec() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleEmbed(
+            videoPath = "/v.mkv", subtitlePath = "/sub.srt",
+            outputPath = "/out.mkv", outputIsMp4 = false
+        )
+        assertEquals(
+            "-y -i /v.mkv -i /sub.srt -map 0:v -map 0:a -map 1:s -c copy -c:s srt /out.mkv",
+            cmd
+        )
+    }
+
+    @Test
+    fun subtitleBurnIn_escapesSpaceAndColonPath() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleBurnIn(
+            videoPath = "/v.mp4",
+            subtitlePath = "/data/user/cache/out:dir/sub title (1).srt",
+            outputPath = "/out.mp4"
+        )
+        assertEquals(
+            "-y -i /v.mp4 -vf \"subtitles=/data/user/cache/out\\:dir/sub title (1).srt\" " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun subtitleBurnIn_escapesBrackets() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleBurnIn(
+            videoPath = "/v.mp4",
+            subtitlePath = "/cache/My [Track] file.srt",
+            outputPath = "/out.mp4"
+        )
+        assertEquals(
+            "-y -i /v.mp4 -vf \"subtitles=/cache/My \\[Track\\] file.srt\" " +
+                "-c:v libx264 -crf 23 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun subtitleExtract_enforcesSrtExtension() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleExtract("/v.mkv", "/out")
+        assertEquals("-y -i /v.mkv -map 0:s:0 /out.srt", cmd)
+    }
+
+    @Test
+    fun subtitleExtract_keepsSrtExtensionWhenAlreadySrt() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleExtract("/v.mkv", "/out.srt")
+        assertEquals("-y -i /v.mkv -map 0:s:0 /out.srt", cmd)
+    }
+
+    @Test
+    fun subtitleRemove_stripsSubtitleStreams() {
+        val cmd = FFmpegCommandBuilder.buildSubtitleRemove("/v.mp4", "/out.mp4")
+        assertEquals("-y -i /v.mp4 -sn -c copy -movflags +faststart /out.mp4", cmd)
+    }
 }

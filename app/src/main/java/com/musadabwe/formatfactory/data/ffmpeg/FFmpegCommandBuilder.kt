@@ -281,4 +281,53 @@ object FFmpegCommandBuilder {
             .replace(":", "\\:")
             .replace("%", "%%")
     }
+
+    fun buildSubtitleEmbed(
+        videoPath: String,
+        subtitlePath: String,
+        outputPath: String,
+        outputIsMp4: Boolean
+    ): String {
+        val srtCodec = if (outputIsMp4) "mov_text" else "srt"
+        val arg = mutableListOf(
+            "-y", "-i", videoPath, "-i", subtitlePath,
+            "-map", "0:v", "-map", "0:a", "-map", "1:s",
+            "-c", "copy", "-c:s", srtCodec
+        )
+        if (outputIsMp4) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildSubtitleBurnIn(videoPath: String, subtitlePath: String, outputPath: String): String {
+        val escaped = escapeSubtitlePath(subtitlePath)
+        val arg = mutableListOf(
+            "-y", "-i", videoPath,
+            "-vf", "\"subtitles=$escaped\"",
+            "-c:v", "libx264", "-crf", "23", "-c:a", "copy"
+        )
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildSubtitleExtract(videoPath: String, outputPath: String): String {
+        val srtOut = if (outputPath.endsWith(".srt", ignoreCase = true)) outputPath else "$outputPath.srt"
+        return "-y -i $videoPath -map 0:s:0 $srtOut"
+    }
+
+    fun buildSubtitleRemove(videoPath: String, outputPath: String): String {
+        val arg = mutableListOf("-y", "-i", videoPath, "-sn", "-c", "copy")
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    private fun escapeSubtitlePath(path: String): String {
+        return path
+            .replace("\\", "\\\\")
+            .replace(":", "\\:")
+            .replace("[", "\\[")
+            .replace("]", "\\]")
+    }
 }
