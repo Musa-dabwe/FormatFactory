@@ -17,13 +17,20 @@ sealed interface FfJobState {
     data object Cancelled : FfJobState
 }
 
-class FFmpegRepository {
+class FFmpegRepository private constructor() {
+
+    companion object {
+        val instance: FFmpegRepository by lazy { FFmpegRepository() }
+    }
 
     private val _state = MutableStateFlow<FfJobState>(FfJobState.Idle)
     val state: StateFlow<FfJobState> = _state.asStateFlow()
 
     private val _log = MutableStateFlow("")
     val log: StateFlow<String> = _log.asStateFlow()
+
+    private val _currentLabel = MutableStateFlow<String?>(null)
+    val currentLabel: StateFlow<String?> = _currentLabel.asStateFlow()
 
     @Volatile
     private var sessionId: Long? = null
@@ -32,6 +39,7 @@ class FFmpegRepository {
         cancel()
         val command = FFmpegCommandBuilder.build(request)
         _log.value = ""
+        _currentLabel.value = java.io.File(request.outputPath).name
         _state.value = FfJobState.Running(0f)
         val session = FFmpegKit.executeAsync(
             command,

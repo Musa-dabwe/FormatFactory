@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -358,6 +359,18 @@ fun FfOutputChip(
 }
 
 enum class FfBadgeState { DONE, QUEUE, RUNNING, ERROR }
+
+@Composable
+fun FfProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth().height(4.dp).background(FfBorder)) {
+        Box(
+            Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(FfTextPrimary)
+        )
+    }
+}
 
 @Composable
 fun FfStatusBadge(state: FfBadgeState, modifier: Modifier = Modifier) {

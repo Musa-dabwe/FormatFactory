@@ -1,11 +1,7 @@
 package com.musadabwe.formatfactory.ui.viewmodel
 
 import android.app.Application
-import android.content.ContentValues
-import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
@@ -13,6 +9,10 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
+import com.musadabwe.formatfactory.data.db.FormatFactoryDb
+import com.musadabwe.formatfactory.data.model.HistoryEntry
+import com.musadabwe.formatfactory.data.media.MediaDuration
+import com.musadabwe.formatfactory.data.media.MediaStoreExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,7 +57,7 @@ data class ConvertUiState(
 
 class ConvertViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = FFmpegRepository()
+    private val repository = FFmpegRepository.instance
 
     private val _uiState = MutableStateFlow(ConvertUiState())
     val uiState: StateFlow<ConvertUiState> = _uiState.asStateFlow()
@@ -67,11 +67,15 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             repository.state.collect { job ->
                 when (job) {
                     is FfJobState.Completed -> export(job.outputPath).let { ok ->
+                        recordHistory(state = if (ok) "DONE" else "EXPORT FAILED", output = job.outputPath)
                         _uiState.update { it.copy(jobState = FfJobState.Idle, message = if (ok) "DONE" else null) }
                     }
 
-                    is FfJobState.Failed -> _uiState.update {
-                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                    is FfJobState.Failed -> {
+                        recordHistory("ERROR", output = null)
+                        _uiState.update {
+                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                        }
                     }
 
                     is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
@@ -181,17 +185,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         else -> AudioCodec.COPY
     }
 
-    private fun mediaDurationSec(uri: Uri): Double? {
-        return try {
-            val ms = MediaMetadataRetriever().use { retriever ->
-                retriever.setDataSource(getApplication<Application>(), uri)
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
-            }
-            ms?.div(1000.0)
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun mediaDurationSec(uri: Uri): Double? = MediaDuration.ofUri(getApplication(), uri)
 
     private fun displayName(uri: Uri): String? {
         return try {
@@ -205,6 +199,23 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun recordHistory(state: String, output: String?) {
+        try {
+            val current = _uiState.value
+            FormatFactoryDb.historyDao().insert(
+                HistoryEntry(
+                    timestamp = System.currentTimeMillis(),
+                    inputPath = current.inputName ?: "UNKNOWN",
+                    outputPath = output?.substringAfterLast('/') ?: current.inputName ?: "",
+                    status = state,
+                    durationMs = 0L
+                )
+            )
+        } catch (_: Exception) {
+            // history must never break a conversion
+        }
+    }
+
     private suspend fun export(sourcePath: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val app = getApplication<Application>()
@@ -212,31 +223,12 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             val source = File(sourcePath)
             val display = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
             val name = "${display}_${System.currentTimeMillis()}.${state.outputFormat.lowercase()}"
-            val isAudio = state.mode == ConvertMode.AUDIO
-            val mime = if (isAudio) "audio/*" else "video/*"
-
-            val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (isAudio) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                else MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            } else {
-                if (isAudio) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            }
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/FormatFactory")
-                }
-            }
-            val resolver = app.contentResolver
-            val uri = resolver.insert(collection, values) ?: return@withContext false
-            resolver.openOutputStream(uri)?.use { out ->
-                source.inputStream().use { it.copyTo(out) }
-                out.flush()
-            } ?: return@withContext false
-            source.delete()
-            true
+            MediaStoreExport.exportConvertedFile(
+                app = app,
+                source = source,
+                displayName = name,
+                isAudio = state.mode == ConvertMode.AUDIO
+            )
         } catch (_: Exception) {
             false
         }

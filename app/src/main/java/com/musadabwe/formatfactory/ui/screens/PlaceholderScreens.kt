@@ -30,20 +30,6 @@ fun MergeScreen() {
 }
 
 @Composable
-fun BatchScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        FfScreenTitle("Batch Queue")
-        Spacer(Modifier.height(16.dp))
-        Text("NO JOBS IN QUEUE", fontSize = 12.sp, color = FfTextSecondary)
-    }
-}
-
-@Composable
 fun MoreScreen() {
     Column(
         modifier = Modifier
