@@ -51,4 +51,5 @@ dependencies {
     ksp(libs.sqlite.jdbc)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+    testImplementation(libs.junit)
 }

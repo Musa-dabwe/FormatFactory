@@ -34,11 +34,11 @@ Spec wants `com.arthenica:ffmpeg-kit-full:6.0-2`, but **all `com.arthenica` arti
 
 ## Room + Termux: sqlite native gotcha (build-breaking)
 
-Room's KSP `DatabaseVerifier` needs `org.xerial:sqlite-jdbc` at build time (KSP task `:app:kspDebugKotlin`). On Termux the JVM is **bionic-hosted**, so the stock glibc `Linux/aarch64` native fails to `dlopen` (`libm.so.6 not found`), and sqlite-jdbc cannot auto-detect this. Workaround already configured in `gradle.properties`:
+Room's KSP `DatabaseVerifier` needs `org.xerial:sqlite-jdbc` at build time (KSP tasks `:app:kspDebugKotlin`, `:app:kspDebugUnitTestKotlin`). On Termux the JVM is **bionic-hosted**, so the stock glibc `Linux/aarch64` native fails to `dlopen` (`libm.so.6 not found`), and sqlite-jdbc cannot auto-detect this. Workaround already configured in `gradle.properties`:
 - `sqliteJdbc = "3.45.1.0"` in `libs.versions.toml` (bundles the `Linux-Android/aarch64` native; declared as a `ksp(...)` dep so it overrides Room's transitive 3.41.x).
-- `kotlin.daemon.jvmargs` passes `-Dorg.sqlite.lib.path=/data/data/com.termux/files/home/.config/format-factory/sqlite -Dorg.sqlite.lib.name=libsqlitejdbc.so` (also set on `org.gradle.jvmargs`).
-- The `.so` is extracted from the sqlite-jdbc jar: `unzip -o -j -q <sqlite-jdbc-3.45.1.0.jar> "org/sqlite/native/Linux-Android/aarch64/libsqlitejdbc.so" -d ~/.config/format-factory/sqlite`.
-- If the build fails with `NativeLibraryNotFoundException` at `:app:kspDebugKotlin`, likely causes: the `.so` is missing, or a stale Kotlin daemon (`pkill -f KotlinCompileDaemon`) survived `./gradlew --stop`. Also `-Dos.name` overrides do NOT work (JDK overrides them).
+- BOTH `org.gradle.jvmargs` AND `kotlin.daemon.jvmargs` pass `-Dorg.sqlite.lib.path=/data/data/com.termux/files/home/.config/format-factory/sqlite -Dorg.sqlite.lib.name=libsqlitejdbc.so`, and `kotlin.compiler.execution.strategy=in-process` forces KSP into a single fresh daemon. (Separate kotlin daemons have failed to `System.load` this native even with the property present.)
+- The `.so` is extracted from the sqlite-jdbc jar: `unzip -o -j -q <sqlite-jdbc-3.45.1.0.jar> "org/sqlite/native/Linux-Android/aarch64/libsqlitejdbc.so" -d ~/.config/format-factory/sqlite`. Keep the file EXACTLY as `libsqlitejdbc.so` (the loader does `new File(path, name)` directly — no `mapLibraryName` re-prefixing).
+- If the build fails with `NativeLibraryNotFoundException`, the `.so` is missing OR a stale daemon (spawned before the jvmargs change) is serving. Kill EVERYTHING: `pkill -9 -f GradleDaemon; pkill -9 -f KotlinCompileDaemon`, and if task state is flaky run `rm -rf .kotlin app/build build .gradle`. `./gradlew --stop` alone does not kill Kotlin daemons, and Gradle may reuse an old daemon despite jvmargs edits. `-Dos.name` overrides do NOT work (JDK overrides them).
 
 ## Permissions (from spec, not yet in manifest)
 
