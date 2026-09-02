@@ -2,17 +2,17 @@
 
 ## What this is
 
-**Format Factory** — an Android media conversion/processing app (video, audio, image, GIF) backed by FFmpeg Kit. Currently the repo is a fresh Jetpack Compose scaffold; the real product is specified in `Docs/`.
+**Format Factory** — an Android media conversion/processing app (video, audio, image, GIF) backed by FFmpeg Kit. Currently the repo is a fresh Jetpack Compose scaffold; the real product is specified in `docs/`.
 
 ## Source of truth
 
-- `Docs/format-factory-spec.md` — feature domains (each with exact FFmpeg flag), architecture, permissions, tech stack, milestones.
-- `Docs/design system spec.md` — **mandatory UI spec**: dark KDE-Material terminal aesthetic, zero corner radii, uppercase text-only controls (no icons), exact hex palette.
-- `Docs/format-factory-wireframe.html` — interactive wireframes of every screen.
+- `docs/format-factory-spec.md` — feature domains (each with exact FFmpeg flag), architecture, permissions, tech stack, milestones.
+- `docs/design system spec.md` — **mandatory UI spec**: dark KDE-Material terminal aesthetic, zero corner radii, uppercase text-only controls (no icons), exact hex palette.
+- `docs/format-factory-wireframe.html` — interactive wireframes of every screen.
 
 **Treat the Docs as requirements.** The scaffolded code (`MainActivity` "Hello Android", default purple `ui/theme/*`) does NOT match the spec yet. Do not preserve scaffold conventions; implement toward the Docs.
 
-## Design system (from `Docs/design system spec.md`)
+## Design system (from `docs/design system spec.md`)
 
 Colors: Background `#1B1B1B`, Surface/Card `#232323`, Elevated input `#2C2C2C`, Border `#3A3A3A`, Primary text `#FFFFFF`, Secondary text `#9E9E9E`, Error `#CF6679`. Typography: 11sp uppercase wide-tracked section headers, 18sp uppercase-bold screen titles. **No icons** — uppercase plain text for controls. Replace the scaffold's dynamic-color Material3 default with these.
 
@@ -50,4 +50,4 @@ Developed in Termux / AndroidIDE on Android. Use `pkexec` (not `sudo`) for any e
 
 ## Output convention
 
-Export build artifacts under `~/storage/shared/Docs/Build/<category>/` (see global `~/.config/opencode/AGENTS.md` for category rules) and create a `BUILD_MANIFEST.txt` per build.
+Export build artifacts to `docs/build/` (create it if missing), not outside the project, and write a `BUILD_MANIFEST.txt` per build. Keep `docs/build/` gitignored; `docs/BUILD.md`, session logs, and manifests stay tracked. See global `~/.config/opencode/AGENTS.md` — "Build Output Management" for the canonical layout.

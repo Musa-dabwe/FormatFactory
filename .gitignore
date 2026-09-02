@@ -11,3 +11,6 @@ captures/
 .DS_Store
 
 .kotlin/
+
+# exported build artifacts (never version binaries); docs/, BUILD.md, sessions are tracked
+docs/build/

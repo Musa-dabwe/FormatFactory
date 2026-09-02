@@ -37,7 +37,7 @@ Implement two v0.2 subsystems per `docs/superpowers/specs/2026-09-02-gif-audio-f
 - EQ rendered as 8 vertical sliders with text labels (design-system caption style, no visual bars) per Correction 6.
 
 ## Build Outputs Generated
-Path: `~/storage/shared/Docs/Build/apk/`
+Path: `docs/build/` (moved here from `~/storage/shared/Docs/Build/apk/` in a later housekeeping pass)
 Files created:
   - `FormatFactory-v0.2-2026-09-02.apk` (80727215 bytes, md5 a46d33433269d88a682ec7961e32844b)
   - `BUILD_MANIFEST.txt` (updated)
