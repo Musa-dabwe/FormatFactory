@@ -83,8 +83,8 @@ fun FfCard(
 @Composable
 fun FfPrimaryButton(
     text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Box(
         modifier = modifier
@@ -107,8 +107,8 @@ fun FfPrimaryButton(
 @Composable
 fun FfSecondaryButton(
     text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Box(
         modifier = modifier
@@ -132,8 +132,8 @@ fun FfSecondaryButton(
 @Composable
 fun FfDestructiveButton(
     text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Box(
         modifier = modifier
