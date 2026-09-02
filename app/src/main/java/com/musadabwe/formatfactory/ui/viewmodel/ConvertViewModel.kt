@@ -6,13 +6,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioCodec
+import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioFilterSet
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.db.FormatFactoryDb
 import com.musadabwe.formatfactory.data.model.HistoryEntry
+import com.musadabwe.formatfactory.data.export.ExportHelper
+import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
-import com.musadabwe.formatfactory.data.media.MediaStoreExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +53,8 @@ data class ConvertUiState(
     val bitrateKbps: Int = 2000,
     val twoPass: Boolean = false,
     val hardwareAccel: Boolean = true,
+    val sampleRate: Int = 44100,
+    val audioFilters: AudioFilterSet = AudioFilterSet(),
     val jobState: FfJobState = FfJobState.Idle,
     val message: String? = null
 )
@@ -126,6 +130,38 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(hardwareAccel = enabled) }
     }
 
+    fun setSampleRate(sampleRate: Int) {
+        _uiState.update { it.copy(sampleRate = sampleRate) }
+    }
+
+    fun setFilterVolume(volumeDb: Float) {
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(volumeDb = volumeDb.coerceIn(-20f, 20f))) }
+    }
+
+    fun setFilterNormalize(enabled: Boolean) {
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(normalize = enabled)) }
+    }
+
+    fun setFilterNoiseReduce(enabled: Boolean) {
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(noiseReduce = enabled)) }
+    }
+
+    fun setFilterTempo(tempo: Float) {
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(tempo = tempo.coerceIn(0.5f, 2f))) }
+    }
+
+    fun setFilterPitch(semitones: Int) {
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(pitchSemitones = semitones.coerceIn(-12, 12))) }
+    }
+
+    fun setFilterEqBand(index: Int, gainDb: Float) {
+        _uiState.update { s ->
+            val bands = s.audioFilters.eqGainsDb.toMutableList()
+            if (index in bands.indices) bands[index] = gainDb.coerceIn(-12f, 12f)
+            s.copy(audioFilters = s.audioFilters.copy(eqGainsDb = bands))
+        }
+    }
+
     fun convert() {
         val state = _uiState.value
         val uri = state.inputUri ?: run {
@@ -168,7 +204,9 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             ConvertMode.AUDIO -> FFmpegCommandBuilder.Request(
                 inputPath = inputFile.absolutePath,
                 outputPath = outputFile.absolutePath,
-                audioCodec = audioCodecFor(state.outputFormat)
+                audioCodec = audioCodecFor(state.outputFormat),
+                audioFilterSet = state.audioFilters,
+                audioSampleRate = state.sampleRate
             )
         }
         repository.execute(request, totalDurationSec = mediaDurationSec(uri))
@@ -223,11 +261,15 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             val source = File(sourcePath)
             val display = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
             val name = "${display}_${System.currentTimeMillis()}.${state.outputFormat.lowercase()}"
-            MediaStoreExport.exportConvertedFile(
+            val category = when (state.mode) {
+                ConvertMode.AUDIO -> ExportCategory.AUDIO
+                ConvertMode.VIDEO -> ExportCategory.VIDEO
+            }
+            ExportHelper.exportToMediaStore(
                 app = app,
                 source = source,
                 displayName = name,
-                isAudio = state.mode == ConvertMode.AUDIO
+                category = category
             )
         } catch (_: Exception) {
             false

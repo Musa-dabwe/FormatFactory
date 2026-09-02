@@ -308,15 +308,17 @@ fun FfSegmentedTabs(
     tabs: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    disabledIndices: Set<Int> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier.fillMaxWidth()) {
         tabs.forEachIndexed { index, tab ->
             val selected = index == selectedIndex
+            val disabled = index in disabledIndices
+            val clickable = if (disabled) Modifier else Modifier.clickable { onSelect(index) }
             Column(
-                Modifier
+                clickable
                     .weight(1f)
-                    .clickable { onSelect(index) }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -324,7 +326,11 @@ fun FfSegmentedTabs(
                     text = tab.uppercase(),
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) FfTextPrimary else FfTextSecondary
+                    color = when {
+                        disabled -> FfBorder
+                        selected -> FfTextPrimary
+                        else -> FfTextSecondary
+                    }
                 )
                 Spacer(Modifier.height(6.dp))
                 Box(

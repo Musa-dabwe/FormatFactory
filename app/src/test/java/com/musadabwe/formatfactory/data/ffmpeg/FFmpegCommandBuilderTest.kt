@@ -74,7 +74,7 @@ class FFmpegCommandBuilderTest {
         )
         assertEquals(
             "-y -i /a.mp4 -i /b.mp4 -filter_complex [0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[outv][outa] " +
-                "-map [outv] -map [outa] -c:v libx264 -preset veryfast -crf 23 -c:a aac " +
+                "-map [outv] -map [outa] -c:v libx264 -preset veryfast -crf 23 -c:a aac -ar 44100 " +
                 "-movflags +faststart /out.mp4",
             cmd
         )
@@ -106,7 +106,7 @@ class FFmpegCommandBuilderTest {
         )
         assertEquals(
             "-y -i /a.mp3 -i /b.mp3 -filter_complex [0:a][1:a]concat=n=2:v=0:a=1[outa] -map [outa] " +
-                "-c:a aac /out.mp3",
+                "-c:a aac -ar 44100 /out.mp3",
             cmd
         )
     }
@@ -124,8 +124,93 @@ class FFmpegCommandBuilderTest {
     fun addAudio_mix_usesAmixFilter() {
         val cmd = FFmpegCommandBuilder.buildAddAudio("/v.mp4", "/a.mp3", "/out.mp4", mix = true)
         assertEquals(
-            "-y -i /v.mp4 -i /a.mp3 -filter_complex [0:a][1:a]amix=inputs=2:duration=longest[a] " +
+            "-y -i /v.mp4 -i /a.mp3 -filter_complex [0:a][1:a]amix=inputs=2:duration=first[a] " +
                 "-map 0:v -map [a] -c:v copy -c:a aac -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun gif_infiniteLoop_buildsPalettePipeline() {
+        val cmd = FFmpegCommandBuilder.buildGif(
+            inputPath = "/in.mp4",
+            outputPath = "/out.gif",
+            width = 480,
+            fps = 10,
+            loopCount = 0
+        )
+        assertEquals(
+            "-y -i /in.mp4 -filter_complex \"fps=10,scale=480:-1:flags=lanczos," +
+                "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\" " +
+                "-loop 0 /out.gif",
+            cmd
+        )
+    }
+
+    @Test
+    fun gif_playOnce_loop1() {
+        val cmd = FFmpegCommandBuilder.buildGif(
+            inputPath = "/in.mp4",
+            outputPath = "/out.gif",
+            width = 480,
+            fps = 10,
+            loopCount = 1
+        )
+        assertEquals(
+            "-y -i /in.mp4 -filter_complex \"fps=10,scale=480:-1:flags=lanczos," +
+                "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\" " +
+                "-loop 1 /out.gif",
+            cmd
+        )
+    }
+
+    @Test
+    fun gif_fixedCount_loopN() {
+        val cmd = FFmpegCommandBuilder.buildGif(
+            inputPath = "/in.mp4",
+            outputPath = "/out.gif",
+            width = 480,
+            fps = 10,
+            loopCount = 5
+        )
+        assertEquals(
+            "-y -i /in.mp4 -filter_complex \"fps=10,scale=480:-1:flags=lanczos," +
+                "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\" " +
+                "-loop 5 /out.gif",
+            cmd
+        )
+    }
+
+    @Test
+    fun gif_widthAndFps_emitScaleAndFps() {
+        val cmd = FFmpegCommandBuilder.buildGif(
+            inputPath = "/in.mp4",
+            outputPath = "/out.gif",
+            width = 320,
+            fps = 24,
+            loopCount = 0
+        )
+        assertEquals(
+            "-y -i /in.mp4 -filter_complex \"fps=24,scale=320:-1:flags=lanczos," +
+                "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\" " +
+                "-loop 0 /out.gif",
+            cmd
+        )
+    }
+
+    @Test
+    fun gif_sourceWidth_omitsScale() {
+        val cmd = FFmpegCommandBuilder.buildGif(
+            inputPath = "/in.mp4",
+            outputPath = "/out.gif",
+            width = null,
+            fps = 10,
+            loopCount = 0
+        )
+        assertEquals(
+            "-y -i /in.mp4 -filter_complex \"fps=10," +
+                "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\" " +
+                "-loop 0 /out.gif",
             cmd
         )
     }

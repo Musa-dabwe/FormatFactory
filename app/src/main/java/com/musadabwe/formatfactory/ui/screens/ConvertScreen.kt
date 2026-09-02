@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.ui.components.FfCard
@@ -59,7 +60,10 @@ private val AUDIO_FORMATS = listOf("MP3", "AAC", "M4A", "OGG", "FLAC", "WAV")
 private val INPUT_MIME_TYPES = arrayOf("video/*", "audio/*", "image/*")
 
 @Composable
-fun ConvertScreen(viewModel: ConvertViewModel = viewModel()) {
+fun ConvertScreen(
+    viewModel: ConvertViewModel = viewModel(),
+    onOpenGif: () -> Unit = {}
+) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
@@ -109,9 +113,15 @@ fun ConvertScreen(viewModel: ConvertViewModel = viewModel()) {
         Spacer(Modifier.height(16.dp))
 
         FfSegmentedTabs(
-            tabs = listOf("VIDEO", "AUDIO"),
+            tabs = listOf("VIDEO", "AUDIO", "IMAGE", "GIF"),
             selectedIndex = uiState.mode.ordinal,
-            onSelect = { viewModel.setMode(ConvertMode.entries[it]) }
+            disabledIndices = setOf(2),
+            onSelect = { index ->
+                when (index) {
+                    3 -> onOpenGif()
+                    else -> if (index < 2) viewModel.setMode(ConvertMode.entries[index])
+                }
+            }
         )
 
         Spacer(Modifier.height(16.dp))
@@ -158,6 +168,52 @@ fun ConvertScreen(viewModel: ConvertViewModel = viewModel()) {
                 checked = uiState.hardwareAccel,
                 onCheckedChange = viewModel::setHardwareAccel
             )
+        }
+
+        if (uiState.mode == ConvertMode.AUDIO) {
+            Spacer(Modifier.height(16.dp))
+            FfSectionHeader("Audio Filters")
+            Spacer(Modifier.height(8.dp))
+            FfCard(modifier = Modifier.fillMaxWidth()) {
+                val filters = uiState.audioFilters
+                FfSlider(
+                    label = "Volume (dB)",
+                    value = ((filters.volumeDb + 20f) / 40f).coerceIn(0f, 1f),
+                    valueText = "${signed(filters.volumeDb)} dB",
+                    onValueChange = { viewModel.setFilterVolume(it * 40f - 20f) }
+                )
+                FfToggle(
+                    label = "Normalize (EBU R128)",
+                    checked = filters.normalize,
+                    onCheckedChange = viewModel::setFilterNormalize
+                )
+                FfToggle(
+                    label = "Noise Reduction",
+                    checked = filters.noiseReduce,
+                    onCheckedChange = viewModel::setFilterNoiseReduce
+                )
+                FfSlider(
+                    label = "Tempo",
+                    value = ((filters.tempo - 0.5f) / 1.5f).coerceIn(0f, 1f),
+                    valueText = "${formatTempo(filters.tempo)}x",
+                    onValueChange = { viewModel.setFilterTempo(it * 1.5f + 0.5f) }
+                )
+                FfSlider(
+                    label = "Pitch Shift (st)",
+                    value = ((filters.pitchSemitones + 12f) / 24f).coerceIn(0f, 1f),
+                    valueText = signed(filters.pitchSemitones),
+                    onValueChange = { viewModel.setFilterPitch((it * 24f - 12f).toInt()) }
+                )
+                FfSectionHeader("Equalizer")
+                Spacer(Modifier.height(4.dp))
+                FFmpegCommandBuilder.EQ_FREQUENCIES_HZ.forEachIndexed { index, freq ->
+                    EqBandRow(
+                        label = freqLabel(freq),
+                        value = if (index < filters.eqGainsDb.size) filters.eqGainsDb[index] else 0f,
+                        onValueChange = { viewModel.setFilterEqBand(index, it) }
+                    )
+                }
+            }
         }
 
         uiState.message?.let { message ->
@@ -232,3 +288,43 @@ private fun ResolutionDropdown(viewModel: ConvertViewModel, uiState: ConvertUiSt
         }
     }
 }
+
+@Composable
+private fun EqBandRow(label: String, value: Float, onValueChange: (Float) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FfSlider(
+            label = label,
+            value = ((value + 12f) / 24f).coerceIn(0f, 1f),
+            valueText = signed(value),
+            onValueChange = { onValueChange(it * 24f - 12f) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+private fun signed(value: Float): String =
+    if (value > 0) "+${trim(value)}" else trim(value)
+
+private fun signed(value: Int): String =
+    if (value > 0) "+$value" else value.toString()
+
+private fun formatTempo(tempo: Float): String {
+    val s = if (tempo == tempo.toInt().toFloat()) tempo.toInt().toString() else tempo.toString()
+    return s
+}
+
+private fun freqLabel(freq: Long): String = when (freq) {
+    1000L -> "1KHZ"
+    12000L -> "12KHZ"
+    16000L -> "16KHZ"
+    20000L -> "20KHZ"
+    else -> "${freq}HZ"
+}
+
+private fun trim(value: Float): String =
+    if (value == value.toInt().toFloat()) value.toInt().toString() else value.toString()

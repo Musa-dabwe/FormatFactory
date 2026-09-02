@@ -41,6 +41,14 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = FFmpegRepository.instance
     private var nextId = 1L
 
+    private data class ReencodeRetry(
+        val command: String,
+        val outputPath: String,
+        val totalDurationSec: Double
+    )
+
+    private var pendingReencode: ReencodeRetry? = null
+
     private val _uiState = MutableStateFlow(MergeUiState())
     val uiState: StateFlow<MergeUiState> = _uiState.asStateFlow()
 
@@ -48,15 +56,40 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> export(job.outputPath)
+                    is FfJobState.Completed -> {
+                        pendingReencode = null
+                        export(job.outputPath)
+                    }
+
                     is FfJobState.Failed -> {
-                        recordHistory("ERROR", outputPath = null)
-                        _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                        val fallback = pendingReencode
+                        val wasFast = _uiState.value.activePath == "SAME FORMAT — FAST"
+                        if (wasFast && fallback != null) {
+                            pendingReencode = null
+                            _uiState.update {
+                                it.copy(
+                                    activePath = "MIXED — RE-ENCODE",
+                                    message = "RETRYING WITH RE-ENCODE..."
+                                )
+                            }
+                            repository.execute(
+                                fallback.command,
+                                fallback.outputPath,
+                                fallback.totalDurationSec
+                            )
+                        } else {
+                            recordHistory("ERROR", outputPath = null)
+                            _uiState.update {
+                                it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                            }
                         }
                     }
 
-                    is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
+                    is FfJobState.Cancelled -> {
+                        pendingReencode = null
+                        _uiState.update { it.copy(jobState = FfJobState.Idle) }
+                    }
+
                     else -> _uiState.update { it.copy(jobState = job) }
                 }
             }
@@ -164,15 +197,25 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
 
                 val command: String
                 val activePath: String
+                val probesNoneNull = probes.none { it == null }
+                val hasVideo = if (probesNoneNull) probes.all { it!!.video != null } else true
+                val hasAudio = if (probesNoneNull) probes.all { it!!.audio != null } else true
                 if (fast) {
                     val script = File(cacheDir, "concat_$stamp.txt")
                     script.writeText(cached.joinToString("\n") { "file '${it.absolutePath}'" } + "\n")
                     command = FFmpegCommandBuilder.buildConcatDemuxer(script.absolutePath, outputFile.absolutePath)
                     activePath = "SAME FORMAT — FAST"
+                    pendingReencode = ReencodeRetry(
+                        command = FFmpegCommandBuilder.buildConcatFilter(
+                            paths = cached.map { it.absolutePath },
+                            outputPath = outputFile.absolutePath,
+                            hasVideo = hasVideo,
+                            hasAudio = hasAudio
+                        ),
+                        outputPath = outputFile.absolutePath,
+                        totalDurationSec = s.items.sumOf { it.durationSec }
+                    )
                 } else {
-                    val probed = probes.none { it == null }
-                    val hasVideo = if (probed) probes.all { it!!.video != null } else true
-                    val hasAudio = if (probed) probes.all { it!!.audio != null } else true
                     command = FFmpegCommandBuilder.buildConcatFilter(
                         paths = cached.map { it.absolutePath },
                         outputPath = outputFile.absolutePath,
@@ -191,8 +234,7 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 val audioItem = s.audioSlot ?: return "SELECT A VIDEO AND AN AUDIO FILE"
                 val video = cacheFile(app, videoItem.uri, "av_in_$stamp.mp4") ?: return "CANNOT READ SELECTED VIDEO"
                 val audio = cacheFile(app, audioItem.uri, "audio_in_$stamp.src") ?: return "CANNOT READ SELECTED AUDIO"
-                val extension = videoItem.name.substringAfterLast(".", "mp4").lowercase()
-                val outputFile = File(cacheDir, "av_out_$stamp.$extension")
+                val outputFile = File(cacheDir, "av_out_$stamp.mp4")
                 val command = FFmpegCommandBuilder.buildAddAudio(
                     videoPath = video.absolutePath,
                     audioPath = audio.absolutePath,

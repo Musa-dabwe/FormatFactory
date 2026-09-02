@@ -30,6 +30,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.musadabwe.formatfactory.ui.screens.BatchScreen
 import com.musadabwe.formatfactory.ui.screens.ConvertScreen
+import com.musadabwe.formatfactory.ui.screens.GifScreen
 import com.musadabwe.formatfactory.ui.screens.MergeScreen
 import com.musadabwe.formatfactory.ui.screens.MoreScreen
 import com.musadabwe.formatfactory.ui.screens.TrimScreen
@@ -64,11 +65,14 @@ fun FormatFactoryApp() {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            composable(FfDestination.CONVERT.route) { ConvertScreen() }
+            composable(FfDestination.CONVERT.route) {
+                ConvertScreen(onOpenGif = { navController.navigate("gif") })
+            }
             composable(FfDestination.TRIM.route) { TrimScreen() }
             composable(FfDestination.MERGE.route) { MergeScreen() }
             composable(FfDestination.BATCH.route) { BatchScreen() }
             composable(FfDestination.MORE.route) { MoreScreen() }
+            composable("gif") { GifScreen() }
         }
     }
 }

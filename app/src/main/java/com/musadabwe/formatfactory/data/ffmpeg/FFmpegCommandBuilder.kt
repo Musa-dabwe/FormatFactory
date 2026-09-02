@@ -10,6 +10,17 @@ object FFmpegCommandBuilder {
         MP3("libmp3lame"), AAC("aac"), VORBIS("libvorbis"), FLAC("flac"), WAV("pcm_s16le"), OPUS("libopus"), COPY("copy")
     }
 
+    val EQ_FREQUENCIES_HZ = listOf(60L, 250L, 1000L, 4000L, 8000L, 12000L, 16000L, 20000L)
+
+    data class AudioFilterSet(
+        val volumeDb: Float = 0f,
+        val normalize: Boolean = false,
+        val noiseReduce: Boolean = false,
+        val tempo: Float = 1f,
+        val pitchSemitones: Int = 0,
+        val eqGainsDb: List<Float> = List(EQ_FREQUENCIES_HZ.size) { 0f }
+    )
+
     data class Request(
         val inputPath: String,
         val outputPath: String,
@@ -20,7 +31,9 @@ object FFmpegCommandBuilder {
         val crf: Int? = null,
         val clipStartSec: Double? = null,
         val clipDurationSec: Double? = null,
-        val precise: Boolean = false
+        val precise: Boolean = false,
+        val audioFilterSet: AudioFilterSet? = null,
+        val audioSampleRate: Int = 44100
     )
 
     fun build(request: Request): String {
@@ -59,6 +72,11 @@ object FFmpegCommandBuilder {
                 arg.addAll(listOf("-vn"))
             }
             request.crf?.let { arg.addAll(listOf("-crf", it.toString())) }
+            request.audioFilterSet?.let { set ->
+                buildAudioFilterChain(set, request.audioSampleRate)?.let { chain ->
+                    arg.addAll(listOf("-af", chain))
+                }
+            }
             if (request.outputPath.endsWith(".mp4", ignoreCase = true) && (request.videoCodec != null || request.precise)) {
                 arg.addAll(listOf("-movflags", "+faststart"))
             }
@@ -70,6 +88,39 @@ object FFmpegCommandBuilder {
     private fun seconds(value: Double): String {
         val s = value.toString()
         return if (s.endsWith(".0")) s.dropLast(2) else s
+    }
+
+    fun buildAudioFilterChain(set: AudioFilterSet, selectedSampleRate: Int): String? {
+        val fragments = mutableListOf<String>()
+
+        if (set.noiseReduce) fragments.add("anlmdn")
+
+        if (set.eqGainsDb.isNotEmpty() && set.eqGainsDb.any { it != 0f }) {
+            set.eqGainsDb.forEachIndexed { index, gain ->
+                if (gain != 0f && index < EQ_FREQUENCIES_HZ.size) {
+                    fragments.add("equalizer=f=${EQ_FREQUENCIES_HZ[index]}:t=q:w=1:g=${trimmed(gain)}")
+                }
+            }
+        }
+
+        if (set.normalize) fragments.add("loudnorm")
+
+        if (set.volumeDb != 0f) fragments.add("volume=${trimmed(set.volumeDb)}dB")
+
+        if (set.tempo != 1f) fragments.add("atempo=${trimmed(set.tempo)}")
+
+        if (set.pitchSemitones != 0) {
+            fragments.add("asetrate=$selectedSampleRate*2^(${set.pitchSemitones}/12)")
+            fragments.add("aresample=$selectedSampleRate")
+        }
+
+        if (fragments.isEmpty()) return null
+        return fragments.joinToString(",")
+    }
+
+    private fun trimmed(value: Float): String {
+        val s = if (value == value.toLong().toFloat()) value.toLong().toString() else value.toString()
+        return s
     }
 
     fun buildConcatDemuxer(scriptPath: String, outputPath: String): String {
@@ -105,7 +156,7 @@ object FFmpegCommandBuilder {
         if (hasVideo) arg.addAll(listOf("-map", "[outv]"))
         if (hasAudio) arg.addAll(listOf("-map", "[outa]"))
         if (hasVideo) arg.addAll(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "23"))
-        if (hasAudio) arg.addAll(listOf("-c:a", "aac"))
+        if (hasAudio) arg.addAll(listOf("-c:a", "aac", "-ar", "44100"))
         if (outputPath.endsWith(".mp4", ignoreCase = true) && hasVideo) arg.addAll(listOf("-movflags", "+faststart"))
         arg.add(outputPath)
         return arg.joinToString(" ")
@@ -116,7 +167,7 @@ object FFmpegCommandBuilder {
         if (mix) {
             arg.addAll(
                 listOf(
-                    "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=longest[a]",
+                    "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first[a]",
                     "-map", "0:v", "-map", "[a]"
                 )
             )
@@ -125,6 +176,23 @@ object FFmpegCommandBuilder {
         }
         arg.addAll(listOf("-c:v", "copy", "-c:a", "aac"))
         if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildGif(
+        inputPath: String,
+        outputPath: String,
+        width: Int?,
+        fps: Int,
+        loopCount: Int
+    ): String {
+        val pre = buildString {
+            append("fps=$fps")
+            width?.let { append(",scale=$it:-1:flags=lanczos") }
+        }
+        val filter = "\"$pre,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\""
+        val arg = mutableListOf("-y", "-i", inputPath, "-filter_complex", filter, "-loop", loopCount.toString())
         arg.add(outputPath)
         return arg.joinToString(" ")
     }

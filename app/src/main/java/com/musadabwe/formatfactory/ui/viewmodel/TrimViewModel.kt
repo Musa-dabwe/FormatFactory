@@ -10,7 +10,8 @@ import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.db.FormatFactoryDb
 import com.musadabwe.formatfactory.data.model.HistoryEntry
 import com.musadabwe.formatfactory.data.media.MediaDuration
-import com.musadabwe.formatfactory.data.media.MediaStoreExport
+import com.musadabwe.formatfactory.data.export.ExportHelper
+import com.musadabwe.formatfactory.data.media.ExportCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -142,11 +143,11 @@ class TrimViewModel(application: Application) : AndroidViewModel(application) {
             val base = state.inputName?.substringBeforeLast(".") ?: "clip"
             val ext = state.inputName?.substringAfterLast(".", "mp4") ?: "mp4"
             val isAudio = AudioExtensions.contains(ext.lowercase())
-            MediaStoreExport.exportConvertedFile(
+            ExportHelper.exportToMediaStore(
                 app = app,
                 source = source,
                 displayName = "${base}_cut_${System.currentTimeMillis()}.$ext",
-                isAudio = isAudio
+                category = if (isAudio) ExportCategory.AUDIO else ExportCategory.VIDEO
             )
         }
         recordHistory(if (done) "DONE" else "EXPORT FAILED", output = sourcePath)

@@ -19,7 +19,11 @@ Brief: `Timecode` parse/format (TDD, 3 tests); full Trim screen + `TrimViewModel
 
 ### 2026-09-02 — v0.2.1 Merge — commits ef70d1e, 22f6659, d02dd21, e8e5fb9, a92d988, 2bb7b4e
 Session: `docs/sessions/session-2026-09-02-0600-merge-v020.md`
-Brief: Concat (fast concat-demuxer auto-detect via FFprobeKit `StreamProbe` / mixed concat-filter re-encode), Add Audio (replace or `amix`), reorderable merge queue, full history + batch integration. Command builders TDD (6 tests) + `StreamProbe` TDD (7 tests); raw-command `execute` overload; `MergeViewModel`+`MergeScreen` (CONCAT queue with move/remove, VIDEO/AUDIO slots with clear, REPLACE/MIX tabs, auto-detected FAST/MIXED path badge). 24/24 tests green. v0.2 APK exported to `~/storage/shared/Docs/Build/apk/FormatFactory-v0.2-20260902.apk`.
+ Brief: Concat (fast concat-demuxer auto-detect via FFprobeKit `StreamProbe` / mixed concat-filter re-encode), Add Audio (replace or `amix`), reorderable merge queue, full history + batch integration. Command builders TDD (6 tests) + `StreamProbe` TDD (7 tests); raw-command `execute` overload; `MergeViewModel`+`MergeScreen` (CONCAT queue with move/remove, VIDEO/AUDIO slots with clear, REPLACE/MIX tabs, auto-detected FAST/MIXED path badge). 24/24 tests green. v0.2 APK exported to `~/storage/shared/Docs/Build/apk/FormatFactory-v0.2-20260902.apk`.
+
+### 2026-09-02 — v0.2 GIF + Audio Filters — current build
+Session: `docs/sessions/session-2026-09-02-0800-gif-audio-filters.md`
+Brief: Added GIF create workspace (`buildGif` 2-pass palette, `-loop` 0/1/N; `GifViewModel`+`GifScreen`; IMAGE export to `Pictures/FormatFactory`) and AUDIO filter tools (volume/normalize/noise/tempo/pitch + 8-band EQ via `buildAudioFilterChain`; `ConvertScreen` Audio Filters card; 4-tab bar with IMAGE disabled + GIF→screen). Export refactored into shared `ExportHelper`. Merge patch fixes A-E. 31/31 tests green. APK: `~/storage/shared/Docs/Build/apk/FormatFactory-v0.2-2026-09-02.apk`.
 
 ## Architecture Overview
 MVVM + Repository. UI: Jetpack Compose + Material3 + Navigation Compose. Data: Room DB (`convert_presets`, `history_entries`). FFmpeg: FFmpegKit full via `dev.ffmpegkit-maintained`. File access: SAF + MediaStore (pending).
