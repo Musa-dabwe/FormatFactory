@@ -36,10 +36,13 @@ class FFmpegRepository private constructor() {
     private var sessionId: Long? = null
 
     fun execute(request: FFmpegCommandBuilder.Request, totalDurationSec: Double? = null) {
+        execute(FFmpegCommandBuilder.build(request), request.outputPath, totalDurationSec)
+    }
+
+    fun execute(command: String, outputPath: String, totalDurationSec: Double? = null) {
         cancel()
-        val command = FFmpegCommandBuilder.build(request)
         _log.value = ""
-        _currentLabel.value = java.io.File(request.outputPath).name
+        _currentLabel.value = java.io.File(outputPath).name
         _state.value = FfJobState.Running(0f)
         val session = FFmpegKit.executeAsync(
             command,
@@ -47,7 +50,7 @@ class FFmpegRepository private constructor() {
                 sessionId = null
                 val rc = finished.returnCode
                 _state.value = when {
-                    rc?.isValueSuccess == true -> FfJobState.Completed(request.outputPath)
+                    rc?.isValueSuccess == true -> FfJobState.Completed(outputPath)
                     rc?.isValueCancel == true -> FfJobState.Cancelled
                     else -> FfJobState.Failed(finished.output?.takeLast(1500) ?: "No output")
                 }
