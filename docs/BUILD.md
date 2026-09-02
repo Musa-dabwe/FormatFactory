@@ -10,6 +10,13 @@
 Session: `docs/sessions/session-2026-09-02-0230-tasks-1-2.md`
 Brief: git init; wired FFmpegKit (maintained fork), Room 2.8.4, Navigation 2.9.8, KSP; fixed the Termux bionic-vs-glibc sqlite-native build blocker; landed Room entities + DAOs with a green TDD test (`AppDatabaseTest`, 3/3).
 
+### 2026-09-02 — Tasks 3-7 (ffmpeg core → convert workspace) — commits 8b6e40a, df8ce42, fff4dec
+Brief: `FFmpegCommandBuilder` (TDD, 5 tests) + `FFmpegRepository` (`executeAsync`, `cancel`, StateFlow job/log/state); full dark design system (`ui/components/Design.kt`, `ui/theme/*`); permissions + FORMAT FACTORY label + dark themes.xml; bottom-nav shell (`FormatFactoryApp`, 5 destinations, flat uppercase nav); Convert screen with SAF pickers, codec/resolution/CRF/bitrate/two-pass/hwaccel controls, MediaStore export. 8/8 tests green.
+
+### 2026-09-02 — Tasks 8-9 (trim + batch) — commit c783be8
+Session: `docs/sessions/session-2026-09-02-0430-trim-batch.md`
+Brief: `Timecode` parse/format (TDD, 3 tests); full Trim screen + `TrimViewModel` (SAF pick, start/end/duration timecode fields, FAST stream-copy vs PRECISE re-encode, trim→cache→MediaStore export `_cut_`); `FFmpegRepository` became a singleton; `FormatFactoryApp` Application + `FormatFactoryDb` Room singleton; history entries recorded on DONE/ERROR; Batch screen renders the running job (progress, live log box, cancel) + Room-backed recent history. 11/11 tests green. First APK exported to `~/storage/shared/Docs/Build/apk/`.
+
 ## Architecture Overview
 MVVM + Repository. UI: Jetpack Compose + Material3 + Navigation Compose. Data: Room DB (`convert_presets`, `history_entries`). FFmpeg: FFmpegKit full via `dev.ffmpegkit-maintained`. File access: SAF + MediaStore (pending).
 
@@ -26,10 +33,11 @@ MVVM + Repository. UI: Jetpack Compose + Material3 + Navigation Compose. Data: R
 Location: `~/storage/shared/Docs/Build/` (not yet exported; debug APK at `app/build/outputs/apk/debug/`).
 
 ## Future Roadmap
-- [ ] Task 3: FFmpegRepository (command builder, executeAsync, cancelSession)
-- [ ] Task 4: design system (dark KDE-Material, uppercase text-only)
-- [ ] Task 5: permissions + FORMAT FACTORY label
-- [ ] Task 6: bottom-nav shell (Convert/Trim/Merge/Batch/More)
-- [ ] Task 7: Convert screen + SAF picker
-- [ ] Task 8: Trim fast/precise re-encode
-- [ ] Task 9: progress/log UI + export manifest
+- [x] Task 3: FFmpegRepository (command builder, executeAsync, cancelSession)
+- [x] Task 4: design system (dark KDE-Material, uppercase text-only)
+- [x] Task 5: permissions + FORMAT FACTORY label
+- [x] Task 6: bottom-nav shell (Convert/Trim/Merge/Batch/More)
+- [x] Task 7: Convert screen + SAF picker
+- [x] Task 8: Trim fast/precise re-encode
+- [x] Task 9: progress/log UI + export manifest
+- [ ] v0.2: Merge (concat/mix), presets CRUD in More, notification + foreground service for jobs, history detail view, batch queue backing from Room
