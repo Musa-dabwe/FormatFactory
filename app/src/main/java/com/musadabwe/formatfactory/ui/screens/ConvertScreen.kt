@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -112,19 +113,26 @@ fun ConvertScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        var selectedTab by remember { mutableIntStateOf(0) }
+
         FfSegmentedTabs(
-            tabs = listOf("VIDEO", "AUDIO", "IMAGE", "GIF"),
-            selectedIndex = uiState.mode.ordinal,
-            disabledIndices = setOf(2),
+            tabs = listOf("VIDEO", "AUDIO", "EFFECTS", "GIF"),
+            selectedIndex = selectedTab,
+            disabledIndices = if (uiState.mode == ConvertMode.AUDIO) setOf(2) else emptySet(),
             onSelect = { index ->
                 when (index) {
+                    0 -> { viewModel.setMode(ConvertMode.VIDEO); selectedTab = 0 }
+                    1 -> { viewModel.setMode(ConvertMode.AUDIO); selectedTab = 1 }
+                    2 -> if (uiState.mode == ConvertMode.VIDEO) selectedTab = 2
                     3 -> onOpenGif()
-                    else -> if (index < 2) viewModel.setMode(ConvertMode.entries[index])
                 }
             }
         )
-
         Spacer(Modifier.height(16.dp))
+
+        if (selectedTab == 2 && uiState.mode == ConvertMode.VIDEO) {
+            WatermarkSubtitleScreen()
+        } else {
         FfSectionHeader("Output Format")
         Spacer(Modifier.height(8.dp))
         val formats = if (uiState.mode == ConvertMode.VIDEO) VIDEO_FORMATS else AUDIO_FORMATS
@@ -236,6 +244,7 @@ fun ConvertScreen(
             FfPrimaryButton(text = "Convert Now") { viewModel.convert() }
         }
         Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
