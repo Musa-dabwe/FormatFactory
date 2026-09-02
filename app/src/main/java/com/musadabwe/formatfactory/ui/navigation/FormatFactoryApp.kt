@@ -32,6 +32,7 @@ import com.musadabwe.formatfactory.ui.screens.BatchScreen
 import com.musadabwe.formatfactory.ui.screens.ConvertScreen
 import com.musadabwe.formatfactory.ui.screens.GifScreen
 import com.musadabwe.formatfactory.ui.screens.MergeScreen
+import com.musadabwe.formatfactory.ui.screens.MetadataScreen
 import com.musadabwe.formatfactory.ui.screens.MoreScreen
 import com.musadabwe.formatfactory.ui.screens.TrimScreen
 import com.musadabwe.formatfactory.ui.theme.FfBackground
@@ -71,8 +72,11 @@ fun FormatFactoryApp() {
             composable(FfDestination.TRIM.route) { TrimScreen() }
             composable(FfDestination.MERGE.route) { MergeScreen() }
             composable(FfDestination.BATCH.route) { BatchScreen() }
-            composable(FfDestination.MORE.route) { MoreScreen() }
+            composable(FfDestination.MORE.route) {
+                MoreScreen(onOpenMetadata = { navController.navigate("metadata") })
+            }
             composable("gif") { GifScreen() }
+            composable("metadata") { MetadataScreen() }
         }
     }
 }
