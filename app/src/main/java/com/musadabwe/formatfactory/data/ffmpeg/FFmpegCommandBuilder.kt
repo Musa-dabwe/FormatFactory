@@ -71,4 +71,61 @@ object FFmpegCommandBuilder {
         val s = value.toString()
         return if (s.endsWith(".0")) s.dropLast(2) else s
     }
+
+    fun buildConcatDemuxer(scriptPath: String, outputPath: String): String {
+        val arg = mutableListOf("-y", "-f", "concat", "-safe", "0", "-i", scriptPath, "-c", "copy")
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildConcatFilter(
+        paths: List<String>,
+        outputPath: String,
+        hasVideo: Boolean,
+        hasAudio: Boolean
+    ): String {
+        val arg = mutableListOf("-y")
+        paths.forEach { arg.addAll(listOf("-i", it)) }
+        val n = paths.size
+        val inputLabels = buildString {
+            repeat(n) { i ->
+                if (hasVideo) append("[$i:v]")
+                if (hasAudio) append("[$i:a]")
+            }
+        }
+        val outLabels = buildString {
+            if (hasVideo) append("[outv]")
+            if (hasAudio) append("[outa]")
+        }
+        val filter = inputLabels +
+            "concat=n=$n:v=${if (hasVideo) 1 else 0}:a=${if (hasAudio) 1 else 0}" +
+            outLabels
+        arg.addAll(listOf("-filter_complex", filter))
+        if (hasVideo) arg.addAll(listOf("-map", "[outv]"))
+        if (hasAudio) arg.addAll(listOf("-map", "[outa]"))
+        if (hasVideo) arg.addAll(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "23"))
+        if (hasAudio) arg.addAll(listOf("-c:a", "aac"))
+        if (outputPath.endsWith(".mp4", ignoreCase = true) && hasVideo) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
+
+    fun buildAddAudio(videoPath: String, audioPath: String, outputPath: String, mix: Boolean): String {
+        val arg = mutableListOf("-y", "-i", videoPath, "-i", audioPath)
+        if (mix) {
+            arg.addAll(
+                listOf(
+                    "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=longest[a]",
+                    "-map", "0:v", "-map", "[a]"
+                )
+            )
+        } else {
+            arg.addAll(listOf("-map", "0:v", "-map", "1:a"))
+        }
+        arg.addAll(listOf("-c:v", "copy", "-c:a", "aac"))
+        if (outputPath.endsWith(".mp4", ignoreCase = true)) arg.addAll(listOf("-movflags", "+faststart"))
+        arg.add(outputPath)
+        return arg.joinToString(" ")
+    }
 }

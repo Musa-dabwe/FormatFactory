@@ -57,4 +57,76 @@ class FFmpegCommandBuilderTest {
             cmd
         )
     }
+
+    @Test
+    fun concatDemuxer_fastPath_usesScriptAndCopy() {
+        val cmd = FFmpegCommandBuilder.buildConcatDemuxer("/cache/concat.txt", "/out.mp4")
+        assertEquals("-y -f concat -safe 0 -i /cache/concat.txt -c copy -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun concatFilter_videoAndAudio_reEncodesToMp4() {
+        val cmd = FFmpegCommandBuilder.buildConcatFilter(
+            paths = listOf("/a.mp4", "/b.mp4"),
+            outputPath = "/out.mp4",
+            hasVideo = true,
+            hasAudio = true
+        )
+        assertEquals(
+            "-y -i /a.mp4 -i /b.mp4 -filter_complex [0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[outv][outa] " +
+                "-map [outv] -map [outa] -c:v libx264 -preset veryfast -crf 23 -c:a aac " +
+                "-movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun concatFilter_videoOnly_omitsAudioChain() {
+        val cmd = FFmpegCommandBuilder.buildConcatFilter(
+            paths = listOf("/a.mp4", "/b.mp4", "/c.mp4"),
+            outputPath = "/out.mp4",
+            hasVideo = true,
+            hasAudio = false
+        )
+        assertEquals(
+            "-y -i /a.mp4 -i /b.mp4 -i /c.mp4 -filter_complex " +
+                "[0:v][1:v][2:v]concat=n=3:v=1:a=0[outv] -map [outv] " +
+                "-c:v libx264 -preset veryfast -crf 23 -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun concatFilter_audioOnly_buildsAudioChain() {
+        val cmd = FFmpegCommandBuilder.buildConcatFilter(
+            paths = listOf("/a.mp3", "/b.mp3"),
+            outputPath = "/out.mp3",
+            hasVideo = false,
+            hasAudio = true
+        )
+        assertEquals(
+            "-y -i /a.mp3 -i /b.mp3 -filter_complex [0:a][1:a]concat=n=2:v=0:a=1[outa] -map [outa] " +
+                "-c:a aac /out.mp3",
+            cmd
+        )
+    }
+
+    @Test
+    fun addAudio_replace_muxesNewTrackKeepingVideoCopy() {
+        val cmd = FFmpegCommandBuilder.buildAddAudio("/v.mp4", "/a.mp3", "/out.mp4", mix = false)
+        assertEquals(
+            "-y -i /v.mp4 -i /a.mp3 -map 0:v -map 1:a -c:v copy -c:a aac -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
+
+    @Test
+    fun addAudio_mix_usesAmixFilter() {
+        val cmd = FFmpegCommandBuilder.buildAddAudio("/v.mp4", "/a.mp3", "/out.mp4", mix = true)
+        assertEquals(
+            "-y -i /v.mp4 -i /a.mp3 -filter_complex [0:a][1:a]amix=inputs=2:duration=longest[a] " +
+                "-map 0:v -map [a] -c:v copy -c:a aac -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
 }

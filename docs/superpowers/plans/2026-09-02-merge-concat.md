@@ -138,8 +138,10 @@ fun buildConcatFilter(
     paths.forEach { arg.addAll(listOf("-i", it)) }
     val n = paths.size
     val inputLabels = buildString {
-        if (hasVideo) repeat(n) { append("[$it:v]") }
-        if (hasAudio) repeat(n) { append("[$it:a]") }
+        repeat(n) { i ->
+            if (hasVideo) append("[$i:v]")
+            if (hasAudio) append("[$i:a]")
+        }
     }
     val outLabels = buildString {
         if (hasVideo) append("[outv]")
@@ -177,7 +179,7 @@ fun buildAddAudio(videoPath: String, audioPath: String, outputPath: String, mix:
 }
 ```
 
-Note: the `buildConcatFilter` output labels `[outv]`/`[outa]` are appended conditionally, so the audio-only layout is exactly `[0:a][1:a]concat=n=2:v=0:a=1[outa]` (no stray `[outv]`), matching the tests.
+Note: concat filter inputs are labeled **interleaved per segment** — `[0:v][0:a][1:v][1:a]` — matching ffmpeg's canonical example for `concat=n=...:v=1:a=1`. Grouping all videos before all audios desyncs segment pairing. Output labels `[outv]`/`[outa]` are appended conditionally, so the audio-only layout is exactly `[0:a][1:a]concat=n=2:v=0:a=1[outa]` (no stray `[outv]`), matching the tests.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
