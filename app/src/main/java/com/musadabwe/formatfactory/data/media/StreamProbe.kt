@@ -11,7 +11,13 @@ data class StreamInfo(
     val channels: Long?
 )
 
-data class ProbeResult(val video: StreamInfo?, val audio: StreamInfo?)
+data class ProbeResult(
+    val video: StreamInfo?,
+    val audio: StreamInfo?,
+    val format: String? = null,
+    val bitrate: String? = null,
+    val durationSec: Double? = null
+)
 
 object StreamProbe {
 
@@ -40,7 +46,10 @@ object StreamProbe {
                     channels = it.getNumberProperty("channels")
                 )
             }
-            if (video == null && audio == null) null else ProbeResult(video, audio)
+            val format = info.format
+            val bitrate = info.bitrate
+            val durationSec = info.duration?.toDoubleOrNull()
+            if (video == null && audio == null) null else ProbeResult(video, audio, format, bitrate, durationSec)
         } catch (_: Throwable) {
             null
         }

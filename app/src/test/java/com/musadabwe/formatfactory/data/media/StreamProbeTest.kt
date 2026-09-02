@@ -56,4 +56,22 @@ class StreamProbeTest {
         val r2 = ProbeResult(video = null, audio = audio("mp3", 44100, 2))
         assertTrue(StreamProbe.sameParams(listOf(r1, r2)))
     }
+
+    @Test
+    fun sameParams_ignoresMetadataOnlyDifferences() {
+        val r1 = ProbeResult(
+            video = video("h264", 1920, 1080), audio = audio("aac", 48000, 2),
+            format = "mov,mp4,m4a,3gp,3g2,mj2", bitrate = "1000000", durationSec = 10.0
+        )
+        val r2 = ProbeResult(video = video("h264", 1920, 1080), audio = audio("aac", 48000, 2))
+        assertTrue(StreamProbe.sameParams(listOf(r1, r2)))
+    }
+
+    @Test
+    fun probeResult_defaults_areNull() {
+        val r = ProbeResult(video = video("h264", 1920, 1080), audio = audio("aac", 48000, 2))
+        assertEquals(null, r.format)
+        assertEquals(null, r.bitrate)
+        assertEquals(null, r.durationSec)
+    }
 }
