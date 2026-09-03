@@ -1,0 +1,31 @@
+FORMAT FACTORY BUILD MANIFEST
+==============================
+Latest build: v0.3.1
+Date:         2026-09-03
+Branch:       master
+Git hash:     0f795a7c5f6e5bb4f9d8b7a22e92dc150c948a36
+Status:       CLEAN (post deferred-minors fix)
+
+ARTIFACTS
+---------
+Filename:                       Bytes      MD5                               Git hash
+FormatFactory-v0.3.1-2026-09-03.apk  81611389  e0c2c1b2ba54c5df11f932205c08e7df  0f795a7
+
+TEST STATUS
+-----------
+unit tests: 60/60 GREEN
+  AppDatabaseTest          3
+  AudioFilterChainTest    11
+  FFmpegCommandBuilderTest 34
+  TimecodeTest             3
+  StreamProbeTest          9
+
+COMMITS IN THIS RELEASE LINE
+----------------------------
+0f795a7  fix: remove unused isMp4 local + redundant mp3 check (deferred minors)
+
+PREVIOUS BUILDS
+---------------
+FormatFactory-v0.3-2026-09-02.apk  (80866381 bytes, md5 d39c29df416983a6d645382f9b5a19ea)
+FormatFactory-v0.2-2026-09-02.apk  (80727215 bytes, md5 a46d33433269d88a682ec7961e32844b)
+FormatFactory-v0.2-20260902.apk    (80644733 bytes, md5 529846318355adedef0bd5e76ec55816)
