@@ -163,7 +163,7 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
             val base = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
             val ext = sourcePath.substringAfterLast(".", "mp3")
             val display = "${base}_tagged_${System.currentTimeMillis()}.$ext"
-            val category = if (ext.equals("mp3", true) || isAudioExt(ext)) ExportCategory.AUDIO else ExportCategory.VIDEO
+            val category = if (isAudioExt(ext)) ExportCategory.AUDIO else ExportCategory.VIDEO
             ExportHelper.exportToMediaStore(
                 app = app, source = File(sourcePath), displayName = display, category = category
             )

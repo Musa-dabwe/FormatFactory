@@ -98,7 +98,6 @@ class SubtitleViewModel(application: Application) : AndroidViewModel(application
             inputFile.outputStream().use { out -> input.copyTo(out) }
         } ?: return "CANNOT READ SELECTED FILE"
 
-        val isMp4 = state.inputName?.substringAfterLast(".", "")?.equals("mp4", ignoreCase = true) == true
         val subtitleFile = if (state.mode == SubtitleMode.SOFT || state.mode == SubtitleMode.HARD) {
             File(cacheDir, "sub_src_$stamp.srt")
         } else null
