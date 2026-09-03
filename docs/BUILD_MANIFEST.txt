@@ -1,15 +1,16 @@
 FORMAT FACTORY BUILD MANIFEST
 ==============================
-Latest build: v0.3.1
+Latest build: v0.3.2
 Date:         2026-09-03
 Branch:       master
-Git hash:     0f795a7c5f6e5bb4f9d8b7a22e92dc150c948a36
-Status:       CLEAN (post deferred-minors fix)
+Git hash:     bd10239
+Status:       CLEAN (post EFFECTS crash fix + smoke tested)
 
 ARTIFACTS
 ---------
-Filename:                       Bytes      MD5                               Git hash
-FormatFactory-v0.3.1-2026-09-03.apk  81611389  e0c2c1b2ba54c5df11f932205c08e7df  0f795a7
+Filename:                            Bytes      MD5                                Git hash
+FormatFactory-v0.3.2-debug.apk      81734741   97b6466d9a98cf64637f9dbc2ad97ccd   bd10239
+FormatFactory-v0.3.1-2026-09-03.apk 81611389   e0c2c1b2ba54c5df11f932205c08e7df   0f795a7
 
 TEST STATUS
 -----------
@@ -20,8 +21,19 @@ unit tests: 60/60 GREEN
   TimecodeTest             3
   StreamProbeTest          9
 
+SMOKE TESTS (OPPO PCLM50, Android 12, wireless ADB):
+  SMOKE-01: App launch           — PASS
+  SMOKE-02: Tab bar (V/A/E/G)    — PASS
+  SMOKE-03: EFFECTS tab          — PASS (was crash, fixed)
+  SMOKE-04: Tab round-trip       — PASS (VIDEO↔AUDIO↔EFFECTS)
+  SMOKE-05: Bottom nav (5 screens) — PASS
+  SMOKE-06: GIF sub-route        — PASS
+  SMOKE-07: Metadata sub-route   — PASS
+  Logcat: zero crashes
+
 COMMITS IN THIS RELEASE LINE
 ----------------------------
+bd10239  fix: remove nested scroll in WatermarkSubtitleScreen (infinite height crash)
 0f795a7  fix: remove unused isMp4 local + redundant mp3 check (deferred minors)
 
 PREVIOUS BUILDS
