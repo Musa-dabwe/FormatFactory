@@ -1,6 +1,8 @@
 # Merge/Concat + Add Audio Implementation Plan (v0.2.1)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Status: COMPLETED** — All 6 tasks implemented and shipped in v0.2.1 (2026-09-02). 24/24 unit tests green. Smoke tested on OPPO PCLM50.
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add a Merge workspace (Concat fast/mixed + Add Audio replace/mix) to Format Factory with full history and batch integration.
 
@@ -37,7 +39,7 @@
   - `fun buildAddAudio(videoPath: String, audioPath: String, outputPath: String, mix: Boolean): String`
 - All three return a full `ffmpeg ...` command string like `build()` does.
 
-- [ ] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
+- [x] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
 
 ```kotlin
 @Test
@@ -113,12 +115,12 @@ fun addAudio_mix_usesAmixFilter() {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: compilation fails — `Unresolved reference 'buildConcatDemuxer'` (and friends).
 
-- [ ] **Step 3: Implement the three builders** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
+- [x] **Step 3: Implement the three builders** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
 
 ```kotlin
 fun buildConcatDemuxer(scriptPath: String, outputPath: String): String {
@@ -181,12 +183,12 @@ fun buildAddAudio(videoPath: String, audioPath: String, outputPath: String, mix:
 
 Note: concat filter inputs are labeled **interleaved per segment** — `[0:v][0:a][1:v][1:a]` — matching ffmpeg's canonical example for `concat=n=...:v=1:a=1`. Grouping all videos before all audios desyncs segment pairing. Output labels `[outv]`/`[outa]` are appended conditionally, so the audio-only layout is exactly `[0:a][1:a]concat=n=2:v=0:a=1[outa]` (no stray `[outv]`), matching the tests.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL; `FFmpegCommandBuilderTest` now 11 tests, 0 failures.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilder.kt app/src/test/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilderTest.kt
@@ -208,7 +210,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ffm
   - `data class ProbeResult(val video: StreamInfo?, val audio: StreamInfo?)`
   - `object StreamProbe { fun probe(path: String): ProbeResult?; fun sameParams(infos: List<StreamInfo?>): Boolean; fun sameParams(results: List<ProbeResult?>): Boolean }`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```kotlin
 package com.musadabwe.formatfactory.data.media
@@ -272,12 +274,12 @@ class StreamProbeTest {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: compilation fails — `Unresolved reference 'StreamProbe'`.
 
-- [ ] **Step 3: Implement `StreamProbe`**
+- [x] **Step 3: Implement `StreamProbe`**
 
 ```kotlin
 package com.musadabwe.formatfactory.data.media
@@ -356,12 +358,12 @@ object StreamProbe {
 
 > **Correction vs first draft**: `fun sameParams(infos: List<StreamInfo?>)` and `fun sameParams(results: List<ProbeResult?>)` cannot overload — both erase to `sameParams(Ljava/util/List;)Z` (platform declaration clash). The granular `StreamInfo` comparator is named `sameParamsStreams`; the public `sameParams` accepts `List<ProbeResult?>` (used by Task 4 as `StreamProbe.sameParams(probes)`).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL; `StreamProbeTest` 7/7.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/media/StreamProbe.kt app/src/test/java/com/musadabwe/formatfactory/data/media/StreamProbeTest.kt
@@ -381,7 +383,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(med
   - `fun execute(command: String, outputPath: String, totalDurationSec: Double? = null)`
   - Existing `fun execute(request: FFmpegCommandBuilder.Request, totalDurationSec: Double? = null)` kept, now delegating.
 
-- [ ] **Step 1: Modify the repository**
+- [x] **Step 1: Modify the repository**
 
 Replace the single `execute` with these two (keep callbacks identical to current behavior; only the argument source changes — `request.outputPath` becomes the `outputPath` parameter):
 
@@ -422,12 +424,12 @@ fun execute(command: String, outputPath: String, totalDurationSec: Double? = nul
 }
 ```
 
-- [ ] **Step 2: Verify it compiles and existing tests still pass**
+- [x] **Step 2: Verify it compiles and existing tests still pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL (18 tests). Callers of `execute(Request, …)` (ConvertViewModel, TrimViewModel) are unaffected.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegRepository.kt
@@ -449,7 +451,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "refactor
   - `data class MergeUiState(mode, items, videoSlot, audioSlot, mix, activePath, jobState, message)` — all with defaults.
   - `class MergeViewModel(application: Application) : AndroidViewModel(application)` with `uiState: StateFlow<MergeUiState>`, `setMode(MergeMode)`, `setMix(Boolean)`, `addFile(Uri)`, `removeItem(Long)`, `moveUp(Long)`, `moveDown(Long)`, `setVideoSlot(Uri)`, `setAudioSlot(Uri)`, `merge()`, `cancel()`.
 
-- [ ] **Step 1: Write the ViewModel** (full file)
+- [x] **Step 1: Write the ViewModel** (full file)
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.viewmodel
@@ -732,12 +734,12 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify it compiles**
+- [x] **Step 2: Run tests to verify it compiles**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL (25 tests). No new tests here (ViewModel is context-dependent, same policy as Convert/Trim).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/MergeViewModel.kt
@@ -756,9 +758,9 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(mer
 - Consumes: Task 4 `MergeViewModel`, `MergeUiState`, `MergeMode`, `MergeItem`; `Timecode.format(Double)`; design components `FfScreenTitle`, `FfSectionHeader`, `FfSegmentedTabs`, `FfSecondaryButton`, `FfPrimaryButton`, `FfOutputChip`; theme tokens `FfBorder`, `FfElevated`, `FfTextPrimary`, `FfTextSecondary`, `FfError`.
 - Produces: `@Composable fun MergeScreen(viewModel: MergeViewModel = viewModel())` — same name/signature the nav already calls.
 
-- [ ] **Step 1: Remove the placeholder stub** from `PlaceholderScreens.kt` — delete the `fun MergeScreen() {…}` block and its now-unused imports if any.
+- [x] **Step 1: Remove the placeholder stub** from `PlaceholderScreens.kt` — delete the `fun MergeScreen() {…}` block and its now-unused imports if any.
 
-- [ ] **Step 2: Write the screen** (full file)
+- [x] **Step 2: Write the screen** (full file)
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.screens
@@ -991,12 +993,12 @@ fun clearAudioSlot() {
 
 and in the screen replace `onClear = { viewModel.setVideoSlot(android.net.Uri.EMPTY) }` with `onClear = { viewModel.clearVideoSlot() }` and the audio equivalent.
 
-- [ ] **Step 3: Run tests + assemble to verify**
+- [x] **Step 3: Run tests + assemble to verify**
 
 Run: `./gradlew --console=plain testDebugUnitTest` then `./gradlew --console=plain assembleDebug`
 Expected: BUILD SUCCESSFUL both; 25 unit tests green; APK produced.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/ui/screens/MergeScreen.kt app/src/main/java/com/musadabwe/formatfactory/ui/screens/PlaceholderScreens.kt app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/MergeViewModel.kt
@@ -1010,12 +1012,12 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ui)
 **Files:**
 - Docs: `docs/BUILD.md`, `docs/sessions/session-2026-09-02-0600-merge-v020.md` (create)
 
-- [ ] **Step 1: Full test + build**
+- [x] **Step 1: Full test + build**
 
 Run: `./gradlew --console=plain testDebugUnitTest && ./gradlew --console=plain assembleDebug`
 Expected: BUILD SUCCESSFUL; 25 tests green (12 builder incl. 6 new + 7 probe + 3 DB + 3 timecode — confirm via `app/build/test-results/testDebugUnitTest/*.xml`).
 
-- [ ] **Step 2: Export artifact + manifest**
+- [x] **Step 2: Export artifact + manifest**
 
 ```bash
 mkdir -p ~/storage/shared/Docs/Build/apk
@@ -1037,16 +1039,16 @@ Status: SUCCESS
 Notes: v0.2.1 Merge — Concat (fast stream-copy auto-detect / mixed re-encode) + Add Audio (replace/mix). 25/25 unit tests green.
 ```
 
-- [ ] **Step 3: Update `docs/BUILD.md`** — append a timeline entry:
+- [x] **Step 3: Update `docs/BUILD.md`** — append a timeline entry:
 
 ```
 ### 2026-09-02 — v0.2.1 Merge (commit list)
 Brief: Concat (fast concat-demuxer auto-detect via FFprobeKit StreamProbe / mixed concat-filter re-encode), Add Audio (replace or amix), full history + batch integration, reorderable merge queue. 25/25 tests green.
 ```
 
-- [ ] **Step 4: Write session doc** — `docs/sessions/session-2026-09-02-0600-merge-v020.md` (converts each task + bug fix + test counts + artifact md5; follow the template in global AGENTS.md).
+- [x] **Step 4: Write session doc** — `docs/sessions/session-2026-09-02-0600-merge-v020.md` (converts each task + bug fix + test counts + artifact md5; follow the template in global AGENTS.md).
 
-- [ ] **Step 5: Commit docs**
+- [x] **Step 5: Commit docs**
 
 ```bash
 git add docs/

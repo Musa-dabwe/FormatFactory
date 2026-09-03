@@ -1,7 +1,7 @@
 # Design: v0.3 — Watermark, Subtitles, Metadata
 
 **Date:** 2026-09-02
-**Status:** Approved (design in chat) — spec for implementation
+**Status:** **IMPLEMENTED** — Shipped in v0.3 (2026-09-02), deferred cleanup in v0.3.1 (2026-09-03). 60/60 unit tests green. Full device smoke test PASS.
 **Milestone:** v0.3 (per `docs/format-factory-spec.md` roadmap: "Watermark, subtitles, metadata editor")
 
 ---

@@ -1,7 +1,7 @@
 # Design: v0.2 — GIF Import/Loop/Export + Audio Filter Tools
 
 **Date:** 2026-09-02
-**Status:** Approved (design in chat, sections 1–3)
+**Status:** **IMPLEMENTED** — Shipped in v0.2 GIF + Audio Filters (2026-09-02). 31/31 unit tests green.
 **Milestone:** v0.2 (per `docs/BUILD.md` roadmap: "GIF import/loop/export + audio filter tools")
 
 ---

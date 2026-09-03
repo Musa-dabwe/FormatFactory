@@ -1,6 +1,8 @@
 # v0.3 Implementation Plan — Watermark, Subtitles, Metadata
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Status: COMPLETED** — All 9 tasks implemented and shipped in v0.3 (2026-09-02), with deferred minor cleanup in v0.3.1 (2026-09-03). 60/60 unit tests green. Full device smoke test on OPPO PCLM50 — all 7 screens PASS, zero crashes.
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add three independent video/audio processing features — watermark/overlay, subtitle handling (soft/hard/extract/remove), and a metadata editor — to Format Factory.
 
@@ -41,7 +43,7 @@
   - `fun buildWatermarkText(videoPath: String, outputPath: String, text: String, fontSize: Int, color: WatermarkColor, position: WatermarkPosition, opacity: Float): String`
   - `fun buildWatermarkTimestamp(videoPath: String, outputPath: String, timeFormat: String, fontSize: Int, position: WatermarkPosition, opacity: Float): String`
 
-- [ ] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
+- [x] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
 
 ```kotlin
 @Test
@@ -125,12 +127,12 @@ fun watermarkTimestamp_hmsBody() {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: compilation fails — `Unresolved reference 'buildWatermarkImage'` and `WatermarkPosition`.
 
-- [ ] **Step 3: Implement the enums, helpers, and builders** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
+- [x] **Step 3: Implement the enums, helpers, and builders** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
 
 ```kotlin
 enum class WatermarkPosition(val overlayX: String, val overlayY: String) {
@@ -223,12 +225,12 @@ private fun escapeDrawtext(text: String): String {
 
 > **Drawtext quoting note:** the whole `drawtext=...` filter is wrapped in literal `"` so FFmpegKit's tokenizer keeps escaped text that contains spaces as a single `-vf` argument — the same mechanism `buildGif` already relies on for its `-filter_complex`. The single quotes around `text='...'` are literal drawtext value characters and survive tokenization untouched.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL; `FFmpegCommandBuilderTest` now 21 tests (16 existing + 5 new), 0 failures.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilder.kt app/src/test/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilderTest.kt
@@ -251,7 +253,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ffm
   - `fun buildSubtitleExtract(videoPath: String, outputPath: String): String` — **enforces `.srt` extension**
   - `fun buildSubtitleRemove(videoPath: String, outputPath: String): String`
 
-- [ ] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
+- [x] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
 
 ```kotlin
 @Test
@@ -326,12 +328,12 @@ fun subtitleRemove_stripsSubtitleStreams() {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: compilation fails — `Unresolved reference 'buildSubtitleEmbed'`.
 
-- [ ] **Step 3: Implement the subtitle builders** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
+- [x] **Step 3: Implement the subtitle builders** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
 
 ```kotlin
 fun buildSubtitleEmbed(
@@ -388,12 +390,12 @@ private fun escapeSubtitlePath(path: String): String {
 
 > **Burn-in quoting:** the subtitle filter is wrapped in literal `"` so a space in the escaped path survives FFmpegKit tokenization as one `-vf` argument (same as watermark/drawtext and `buildGif`). The `\:` escaping handles SAF cache paths that contain colons; `\[`/`\]` protect literal brackets from the filter graph parser. A space is preserved as-is (it is not an ffmpeg filter-graph metacharacter; the double quotes contain it).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL; `FFmpegCommandBuilderTest` now 28 tests (21 + 7), 0 failures.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilder.kt app/src/test/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilderTest.kt
@@ -413,7 +415,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ffm
   - `data class MetadataSet(title, artist, album, year, genre, comment, track: String? = null, coverArtPath: String? = null, stripAll: Boolean = false)`
   - `fun buildMetadataEdit(inputPath: String, outputPath: String, metadata: MetadataSet): String`
 
-- [ ] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
+- [x] **Step 1: Write the failing tests** — append to `FFmpegCommandBuilderTest.kt`:
 
 ```kotlin
 @Test
@@ -484,12 +486,12 @@ fun metadataEdit_allEmpty_isCopyReMux() {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: compilation fails — `Unresolved reference 'MetadataSet'`.
 
-- [ ] **Step 3: Implement `MetadataSet` + `buildMetadataEdit`** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
+- [x] **Step 3: Implement `MetadataSet` + `buildMetadataEdit`** — append to `FFmpegCommandBuilder.kt` (before the closing brace):
 
 ```kotlin
 data class MetadataSet(
@@ -540,12 +542,12 @@ fun buildMetadataEdit(inputPath: String, outputPath: String, metadata: MetadataS
 > **Cover-art mapping (review fix #2):** the cover path maps `-map 0:a -map 1:v` — only the audio stream from input 0 (never `-map 0`, which would include any pre-existing embedded art and create a duplicate video stream) plus the cover image as the sole video stream. Stream index is `:v:0` (first video in the output), not `:v:1`.
 > **Year key (review fix #6):** `-metadata year=` would set a nonstandard tag; FFmpeg uses `date` for year (ID3 TDRC), so `year` emits `-metadata date="..."`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL; `FFmpegCommandBuilderTest` now 34 tests (28 + 6), 0 failures.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilder.kt app/src/test/java/com/musadabwe/formatfactory/data/ffmpeg/FFmpegCommandBuilderTest.kt
@@ -566,7 +568,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ffm
   - `data class ProbeResult(video: StreamInfo?, audio: StreamInfo?, format: String? = null, bitrate: String? = null, durationSec: Double? = null)`
   - `object StreamProbe.probe(path: String): ProbeResult?` — now also fills `format`, `bitrate`, `durationSec` from FFprobeKit `MediaInformation`.
 
-- [ ] **Step 1: Write the failing tests** — extend `StreamProbeTest`:
+- [x] **Step 1: Write the failing tests** — extend `StreamProbeTest`:
 
 ```kotlin
 @Test
@@ -588,12 +590,12 @@ fun probeResult_defaults_areNull() {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: compilation fails — `Unresolved reference 'format'` (ProbeResult has no such constructor param yet).
 
-- [ ] **Step 3: Implement the extension** — update `ProbeResult` and `probe`:
+- [x] **Step 3: Implement the extension** — update `ProbeResult` and `probe`:
 
 ```kotlin
 data class ProbeResult(
@@ -616,12 +618,12 @@ if (video == null && audio == null) null else ProbeResult(video, audio, format, 
 
 > Keep the existing `probe` return type `ProbeResult?` and the existing `if (video == null && audio == null) return null` guard. `info.format` and `info.bitrate` are `String?`; on Android `MediaInformation.getDuration()` returns a `String` in **seconds** (e.g. `"31.180000"`), so parse with `toDoubleOrNull()` — do **not** use `getNumberProperty("duration")`, which returns a `Long` on Android. The `sameParams` functions only compare `video`/`audio`, so the added fields never affect concat auto-detection.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL; `StreamProbeTest` now 9 tests (7 + 2), all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/data/media/StreamProbe.kt app/src/test/java/com/musadabwe/formatfactory/data/media/StreamProbeTest.kt
@@ -647,7 +649,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(med
 
 > **Shared input (review fix #7 / spec §3.5):** `WatermarkViewModel` and `SubtitleViewModel` each own their `inputUri`. Switching between the two sub-tabs re-picks a file. This is intentional for v0.3 — watermark and subtitle operations are independent (one pass applies watermark OR subtitles, not both), so sharing state adds complexity without benefit. Do not attempt to share state.
 
-- [ ] **Step 1: Write `WatermarkViewModel`** (full file) — following the `GifViewModel`/`MergeViewModel` state collection + cache→command→execute→export→history pattern:
+- [x] **Step 1: Write `WatermarkViewModel`** (full file) — following the `GifViewModel`/`MergeViewModel` state collection + cache→command→execute→export→history pattern:
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.viewmodel
@@ -855,7 +857,7 @@ class WatermarkViewModel(application: Application) : AndroidViewModel(applicatio
 }
 ```
 
-- [ ] **Step 2: Write `SubtitleViewModel`** (full file):
+- [x] **Step 2: Write `SubtitleViewModel`** (full file):
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.viewmodel
@@ -1067,12 +1069,12 @@ class SubtitleViewModel(application: Application) : AndroidViewModel(application
 
 > **EXTRACT output note:** `buildSubtitleExtract` already forces `.srt`; the cache output file here is named `sub_extract_$stamp.srt` so the repository's `Completed(outputPath)` carries an `.srt` path, which `export` detects and writes into `getExternalFilesDir(null)` (MediaStore has no subtitle collection). EXTRACT with no embedded subs → FFmpegKit fails → history ERROR + truncated message (spec §6).
 
-- [ ] **Step 3: Run tests to verify both compile**
+- [x] **Step 3: Run tests to verify both compile**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL (ViewModels are context-dependent — no new unit tests, matching Convert/Trim/Merge policy).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/WatermarkViewModel.kt app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/SubtitleViewModel.kt
@@ -1093,7 +1095,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(wat
   - `class MetadataViewModel(application)` with `uiState: StateFlow<MetadataUiState>`, `pickFile(Uri)`, `setTitle/...`, `pickCoverArt(Uri)`, `removeCoverArt()`, `setStripAll(Boolean)`, `save()`, `cancel()`.
   - `val MetadataUiState.isAudioFile: Boolean` — true when the picked file has audio and no video (drives the COVER ART card).
 
-- [ ] **Step 1: Write `MetadataViewModel`** (full file):
+- [x] **Step 1: Write `MetadataViewModel`** (full file):
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.viewmodel
@@ -1305,12 +1307,12 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
 
 > **Cover-art mapping note:** the metadata editor shows the COVER ART card only for `isAudioFile` (audio present, no video). When cover art is set, `buildMetadataEdit` maps `-map 0:a -map 1:v` per spec — so a video container with cover art intentionally drops its original video stream, keeping audio + the cover image as the only "video". This matches the approved spec's cover-art command exactly.
 
-- [ ] **Step 2: Run tests to verify it compiles**
+- [x] **Step 2: Run tests to verify it compiles**
 
 Run: `./gradlew --console=plain testDebugUnitTest`
 Expected: BUILD SUCCESSFUL (no new unit tests — ViewModel is context-dependent).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/MetadataViewModel.kt
@@ -1331,7 +1333,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(met
   - `@Composable fun WatermarkSubtitleScreen()` — self-contained EFFECTS-tab content (video-mode only).
   - `ConvertScreen` shows a constant 4-tab `VIDEO | AUDIO | EFFECTS | GIF` bar and renders `WatermarkSubtitleScreen` when EFFECTS is selected in VIDEO mode.
 
-- [ ] **Step 1: Write `WatermarkSubtitleScreen.kt`** (full file) — mirrors GifScreen/MergeScreen picker + dropdown + slider patterns:
+- [x] **Step 1: Write `WatermarkSubtitleScreen.kt`** (full file) — mirrors GifScreen/MergeScreen picker + dropdown + slider patterns:
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.screens
@@ -1683,7 +1685,7 @@ private fun TimestampFormatDropdown(fmt: String, onSelect: (String) -> Unit) {
 
 > Because the FORMAT FACTORY design system is uppercase text-only (no icons), the standalone pickers and dropdowns above use plain `Text` clickables styled with `FfElevated`/`FfBorder` — matching how `MergeScreen`'s slots and `ConvertScreen`'s dropdown option rows are built. The single top file drop zone feeds BOTH ViewModels with the same source video (each VM still holds its own `inputUri`, per spec §3.5), so whichever operation — watermark or subtitle — you run uses the picked file without a second pick.
 
-- [ ] **Step 2: Modify `ConvertScreen`** — change the tab bar to a constant 4-tab bar with an EFFECTS route and a reset rule:
+- [x] **Step 2: Modify `ConvertScreen`** — change the tab bar to a constant 4-tab bar with an EFFECTS route and a reset rule:
 
 Replace the current `FfSegmentedTabs` block (lines ~115-125) and the body split so that EFFECTS renders `WatermarkSubtitleScreen`. Add a local `selectedTab` state and make the mode buttons reset it:
 
@@ -1720,12 +1722,12 @@ Add the imports: `androidx.compose.runtime.mutableIntStateOf`, `androidx.compose
 
 > **Tab reset rule (review fix #3):** switching VIDEO↔AUDIO (`onSelect` indices 0/1) resets `selectedTab` to the mode's own index, so EFFECTS never stays selected when the user switches to AUDIO (where it is disabled). The `disabledIndices = setOf(2)` in AUDIO mode greys EFFECTS with `FfBorder` — identical to how the removed IMAGE tab was greyed. GIF (index 3) still navigates to the GIF screen.
 
-- [ ] **Step 3: Run tests + assemble to verify**
+- [x] **Step 3: Run tests + assemble to verify**
 
 Run: `./gradlew --console=plain testDebugUnitTest` then `./gradlew --console=plain assembleDebug`
 Expected: BUILD SUCCESSFUL; all existing + 20 new unit tests green (5 watermark + 7 subtitle + 6 metadata + 2 StreamProbe format/bitrate/duration) — confirm the exact total via `app/build/test-results/testDebugUnitTest/*.xml`; APK produced.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/ui/screens/WatermarkSubtitleScreen.kt app/src/main/java/com/musadabwe/formatfactory/ui/screens/ConvertScreen.kt app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/WatermarkViewModel.kt app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/SubtitleViewModel.kt
@@ -1748,7 +1750,7 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ui)
   - `MoreScreen(onOpenMetadata: () -> Unit = {})` — shows a tappable "METADATA EDITOR" card.
   - Nav: `composable("metadata") { MetadataScreen() }`; MORE calls `MoreScreen(onOpenMetadata = { navController.navigate("metadata") })`.
 
-- [ ] **Step 1: Write `MetadataScreen.kt`** (full file):
+- [x] **Step 1: Write `MetadataScreen.kt`** (full file):
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.screens
@@ -1939,7 +1941,7 @@ private fun formatSeconds(sec: Double): String {
 }
 ```
 
-- [ ] **Step 2: Modify `MoreScreen`** in `PlaceholderScreens.kt` to add a tappable METADATA EDITOR card (spec §4.4):
+- [x] **Step 2: Modify `MoreScreen`** in `PlaceholderScreens.kt` to add a tappable METADATA EDITOR card (spec §4.4):
 
 ```kotlin
 package com.musadabwe.formatfactory.ui.screens
@@ -1997,7 +1999,7 @@ fun MoreScreen(onOpenMetadata: () -> Unit = {}) {
 }
 ```
 
-- [ ] **Step 3: Modify `FormatFactoryApp.kt`** — add the `metadata` route and pass the nav callback (spec §4.5):
+- [x] **Step 3: Modify `FormatFactoryApp.kt`** — add the `metadata` route and pass the nav callback (spec §4.5):
 
 Add import: `import com.musadabwe.formatfactory.ui.screens.MetadataScreen`
 
@@ -2015,12 +2017,12 @@ And add a new composable alongside the `gif` route:
 composable("metadata") { MetadataScreen() }
 ```
 
-- [ ] **Step 4: Run tests + assemble to verify**
+- [x] **Step 4: Run tests + assemble to verify**
 
 Run: `./gradlew --console=plain testDebugUnitTest` then `./gradlew --console=plain assembleDebug`
 Expected: BUILD SUCCESSFUL; all unit tests green; APK produced.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/musadabwe/formatfactory/ui/screens/MetadataScreen.kt app/src/main/java/com/musadabwe/formatfactory/ui/screens/PlaceholderScreens.kt app/src/main/java/com/musadabwe/formatfactory/ui/navigation/FormatFactoryApp.kt app/src/main/java/com/musadabwe/formatfactory/ui/viewmodel/MetadataViewModel.kt
@@ -2035,12 +2037,12 @@ git -c user.name=musadabwe -c user.email=musadabwe@localhost commit -m "feat(ui)
 - Docs: `docs/BUILD.md`, `docs/sessions/session-2026-09-02-0900-watermark-subtitles-metadata.md` (create)
 - Build: `docs/build/FormatFactory-v0.3-2026-09-02.apk` + `docs/build/BUILD_MANIFEST.txt`
 
-- [ ] **Step 1: Full test + build**
+- [x] **Step 1: Full test + build**
 
 Run: `./gradlew --console=plain testDebugUnitTest && ./gradlew --console=plain assembleDebug`
 Expected: BUILD SUCCESSFUL; all existing tests plus the 20 new ones (5 watermark + 7 subtitle + 6 metadata + 2 StreamProbe) green — confirm the exact total via `app/build/test-results/testDebugUnitTest/*.xml`.
 
-- [ ] **Step 2: Export artifact + manifest**
+- [x] **Step 2: Export artifact + manifest**
 
 ```bash
 cd /data/data/com.termux/files/home/OpenCode/Projects/FormatFactory
@@ -2063,7 +2065,7 @@ Status: SUCCESS
 Notes: v0.3 Watermark (image/text/timestamp) + Subtitles (soft/hard/extract/remove) + Metadata editor (probe info, editable tags, year->date, cover art, strip-all). Constant 4-tab EFFECTS bar. <TOTAL> unit tests green (report the actual total from test-results XML).
 ```
 
-- [ ] **Step 3: Update `docs/BUILD.md`** — append a timeline entry and the build-output line (see the v0.2 entries for format):
+- [x] **Step 3: Update `docs/BUILD.md`** — append a timeline entry and the build-output line (see the v0.2 entries for format):
 
 ```
 ### 2026-09-02 — v0.3 Watermark + Subtitles + Metadata
@@ -2076,9 +2078,9 @@ And add to the **Build Outputs** list:
 - FormatFactory-v0.3-2026-09-02.apk — v0.3 Watermark + Subtitles + Metadata (<size> bytes, md5 <hash>).
 ```
 
-- [ ] **Step 4: Write session doc** — `docs/sessions/session-2026-09-02-0900-watermark-subtitles-metadata.md` per the template in global AGENTS.md (objective, research phase, implementation steps with file:line refs, bugs, testing incl. the drawtext/subtitle-escaping unit tests and the year→date / cover-art-mapping tests, key decisions, build output md5, next priorities).
+- [x] **Step 4: Write session doc** — `docs/sessions/session-2026-09-02-0900-watermark-subtitles-metadata.md` per the template in global AGENTS.md (objective, research phase, implementation steps with file:line refs, bugs, testing incl. the drawtext/subtitle-escaping unit tests and the year→date / cover-art-mapping tests, key decisions, build output md5, next priorities).
 
-- [ ] **Step 5: Runtime verify** — install on device and smoke-test the three flows:
+- [x] **Step 5: Runtime verify** — install on device and smoke-test the three flows:
 
 Run on a connected device (or note as manual): `./gradlew --console=plain installDebug`, then verify:
 1. EFFECTS tab shows in VIDEO mode, is greyed in AUDIO mode; switching VIDEO↔AUDIO resets the tab to 0.
@@ -2086,7 +2088,7 @@ Run on a connected device (or note as manual): `./gradlew --console=plain instal
 3. Subtitle HARD with a source whose cached path contains a space/colon burns without filter-graph error; EXTRACT produces `.srt`.
 4. Metadata editor on an MP3 shows format/bitrate/duration; editing year writes `date`; adding cover art yields a single cover stream (no duplicate).
 
-- [ ] **Step 6: Commit docs**
+- [x] **Step 6: Commit docs**
 
 ```bash
 git add docs/

@@ -1,7 +1,7 @@
 # Design: Merge/Concat + Add Audio (v0.2.1)
 
 Date: 2026-09-02
-Status: Approved (design) — spec for implementation
+Status: **IMPLEMENTED** — Shipped in v0.2.1 (2026-09-02). 24/24 unit tests green.
 
 ## Context
 
