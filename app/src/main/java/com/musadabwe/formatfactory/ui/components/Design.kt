@@ -3,7 +3,8 @@ package com.musadabwe.formatfactory.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -232,13 +233,20 @@ fun FfSlider(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp)
+                .height(48.dp)
                 .onSizeChanged { trackWidthPx = it.width }
                 .pointerInput(trackWidthPx) {
-                    detectHorizontalDragGestures { change, amount ->
+                    detectTapGestures { offset ->
+                        if (trackWidthPx > 0) {
+                            onValueChange((offset.x / trackWidthPx).coerceIn(0f, 1f))
+                        }
+                    }
+                }
+                .pointerInput(trackWidthPx) {
+                    detectDragGestures { change, _ ->
                         change.consume()
                         if (trackWidthPx > 0) {
-                            onValueChange((value + amount / trackWidthPx).coerceIn(0f, 1f))
+                            onValueChange((change.position.x / trackWidthPx).coerceIn(0f, 1f))
                         }
                     }
                 }

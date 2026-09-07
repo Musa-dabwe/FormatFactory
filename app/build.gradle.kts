@@ -47,6 +47,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.ffmpeg.kit.full)
+    implementation(libs.smart.exception.java)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     ksp(libs.sqlite.jdbc)

@@ -12,6 +12,7 @@ room = "2.8.4"
 sqliteJdbc = "3.45.1.0"
 junit = "4.13.2"
 ffmpegKit = "6.0.3"
+smartException = "0.2.1"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -37,4 +38,5 @@ room-compiler = { group = "androidx.room", name = "room-compiler", version.ref =
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqliteJdbc" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 ffmpeg-kit-full = { group = "dev.ffmpegkit-maintained", name = "ffmpeg-kit-full", version.ref = "ffmpegKit" }
+smart-exception-java = { group = "com.arthenica", name = "smart-exception-java", version.ref = "smartException" }
 

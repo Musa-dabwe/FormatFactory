@@ -103,12 +103,57 @@ fun ConvertScreen(
                 .clickable { filePicker.launch(INPUT_MIME_TYPES) }
                 .padding(16.dp),
         ) {
-            Text(
-                text = if (uiState.inputName != null) uiState.inputName!!.uppercase() else "TAP TO SELECT FILE OR DROP MEDIA HERE",
-                fontSize = 12.sp,
-                color = if (uiState.inputName != null) FfTextPrimary else FfTextSecondary,
-                modifier = Modifier.align(Alignment.Center).fillMaxWidth()
-            )
+            if (uiState.inputName != null) {
+                Text(
+                    text = uiState.inputName!!.uppercase(),
+                    fontSize = 12.sp,
+                    color = FfTextPrimary,
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth()
+                )
+                Text(
+                    text = "CLEAR",
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp,
+                    color = FfTextSecondary,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clickable { viewModel.clearFile() }
+                        .padding(4.dp)
+                )
+            } else {
+                Text(
+                    text = "TAP TO SELECT FILE OR DROP MEDIA HERE",
+                    fontSize = 12.sp,
+                    color = FfTextSecondary,
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth()
+                )
+            }
+        }
+
+        uiState.probeResult?.let { probe ->
+            Spacer(Modifier.height(6.dp))
+            val parts = mutableListOf<String>()
+            probe.video?.let { v ->
+                val res = if (v.width != null && v.height != null) "${v.width}x${v.height}" else null
+                val codec = v.codec?.uppercase() ?: null
+                if (res != null || codec != null) parts += listOfNotNull(res, codec).joinToString(" · ")
+            }
+            probe.audio?.let { a ->
+                val sr = a.sampleRate?.let { "${it / 1000}KHZ" }
+                if (sr != null) parts += sr
+            }
+            probe.bitrate?.let { bps ->
+                val mbps = bps.toDoubleOrNull()?.let { "%.1f MBPS".format(it / 1_000_000) }
+                if (mbps != null) parts += mbps
+            }
+            if (parts.isNotEmpty()) {
+                Text(
+                    text = "SOURCE: ${parts.joinToString(" · ")}",
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp,
+                    color = FfTextSecondary
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -257,7 +302,7 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
         onClick = { open = !open }
     )
     if (open) {
-        listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9).forEach { option ->
+        uiState.availableVideoCodecs.forEach { option ->
             Text(
                 text = option.display,
                 fontSize = 13.sp,

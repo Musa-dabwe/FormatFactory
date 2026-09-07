@@ -2,8 +2,12 @@ package com.musadabwe.formatfactory.data.ffmpeg
 
 object FFmpegCommandBuilder {
 
-    enum class VideoCodec(val ffmpegName: String) {
-        H264("libx264"), H265("libx265"), VP9("vp9"), COPY("copy")
+    enum class VideoCodec(val ffmpegName: String, val altNames: List<String> = emptyList()) {
+        H264("libx264", listOf("libopenh264", "h264_mediacodec", "h264_v4l2m2m")),
+        H265("libx265", listOf("hevc_mediacodec", "hevc_v4l2m2m", "libkvazaar")),
+        VP9("libvpx-vp9", listOf("vp9_mediacodec")),
+        AV1("libsvtav1", listOf("libaom-av1", "av1_mediacodec")),
+        COPY("copy")
     }
 
     enum class AudioCodec(val ffmpegName: String) {
@@ -25,19 +29,40 @@ object FFmpegCommandBuilder {
         val inputPath: String,
         val outputPath: String,
         val videoCodec: VideoCodec? = null,
+        val videoEncoderOverride: String? = null,
         val audioCodec: AudioCodec? = null,
         val scale: String? = null,
         val frameRate: Int? = null,
         val crf: Int? = null,
+        val bitrateKbps: Int? = null,
+        val twoPass: Boolean = false,
+        val hardwareAccel: Boolean = false,
         val clipStartSec: Double? = null,
         val clipDurationSec: Double? = null,
         val precise: Boolean = false,
         val audioFilterSet: AudioFilterSet? = null,
-        val audioSampleRate: Int = 44100
+        val audioSampleRate: Int = 44100,
+        val passLogDir: String? = null
     )
 
     fun build(request: Request): String {
+        if (request.twoPass && request.videoCodec != null && request.videoCodec != VideoCodec.COPY) {
+            return buildTwoPass(request)
+        }
+        return buildSinglePass(request)
+    }
+
+    private fun buildTwoPass(request: Request): String {
+        val pass1 = buildSinglePass(request, pass = 1)
+        val pass2 = buildSinglePass(request, pass = 2)
+        return "$pass1 && $pass2"
+    }
+
+    private fun buildSinglePass(request: Request, pass: Int = 0): String {
         val arg = mutableListOf("-y")
+        if (request.hardwareAccel) {
+            arg.addAll(listOf("-hwaccel", "auto"))
+        }
         val fastTrim = request.clipStartSec != null && !request.precise
         if (fastTrim) {
             request.clipStartSec?.let { arg.addAll(listOf("-ss", seconds(it))) }
@@ -51,15 +76,22 @@ object FFmpegCommandBuilder {
         if (fastTrim) {
             arg.addAll(listOf("-c", "copy"))
         } else {
-            val filters = buildList {
-                request.scale?.let { add("scale=$it") }
-                request.frameRate?.let { add("fps=$it") }
+            val encoderName = request.videoEncoderOverride ?: request.videoCodec?.ffmpegName
+            val isCopy = encoderName == "copy"
+
+            if (!isCopy) {
+                val needsMul8 = encoderName == "libkvazaar"
+                val filters = buildList {
+                    request.scale?.let { add("scale=$it") }
+                    if (needsMul8) add("pad=ceil(iw/8)*8:ceil(ih/8)*8:0:0:black")
+                    request.frameRate?.let { add("fps=$it") }
+                }
+                if (filters.isNotEmpty()) arg.addAll(listOf("-vf", filters.joinToString(",")))
             }
-            if (filters.isNotEmpty()) arg.addAll(listOf("-vf", filters.joinToString(",")))
 
             val reEncodesVideo = request.videoCodec != null || request.precise
             when {
-                request.videoCodec != null -> arg.addAll(listOf("-c:v", request.videoCodec.ffmpegName))
+                encoderName != null && !isCopy -> arg.addAll(listOf("-c:v", encoderName))
                 request.precise -> arg.addAll(listOf("-c:v", "libx264", "-c:a", "aac"))
                 else -> Unit
             }
@@ -71,7 +103,25 @@ object FFmpegCommandBuilder {
             if (request.videoCodec == null && request.audioCodec != null) {
                 arg.addAll(listOf("-vn"))
             }
-            request.crf?.let { arg.addAll(listOf("-crf", it.toString())) }
+            if (!isCopy) {
+                request.crf?.let { arg.addAll(listOf("-crf", it.toString())) }
+                request.bitrateKbps?.let { kbps ->
+                    if (request.crf == null) {
+                        arg.addAll(listOf("-b:v", "${kbps}k"))
+                    }
+                }
+            }
+            if (request.twoPass && pass > 0 && request.videoCodec != null && request.videoCodec != VideoCodec.COPY) {
+                request.passLogDir?.let { dir ->
+                    arg.addAll(listOf("-passlogfile", "$dir/ffmpeg2pass"))
+                }
+                arg.addAll(listOf("-pass", pass.toString()))
+                if (pass == 1) {
+                    arg.addAll(listOf("-f", "null"))
+                    arg.add("/dev/null")
+                    return arg.joinToString(" ")
+                }
+            }
             request.audioFilterSet?.let { set ->
                 buildAudioFilterChain(set, request.audioSampleRate)?.let { chain ->
                     arg.addAll(listOf("-af", chain))

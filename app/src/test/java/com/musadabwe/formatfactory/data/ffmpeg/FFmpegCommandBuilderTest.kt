@@ -432,4 +432,83 @@ class FFmpegCommandBuilderTest {
         )
         assertEquals("-y -i /in.mp3 -c copy /out.mp3", cmd)
     }
+
+    @Test
+    fun videoConvert_av1Codec_usesLibSvtav1() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.AV1)
+        )
+        assertEquals("-y -i /in.mp4 -c:v libsvtav1 -c:a copy -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun videoConvert_av1CodecWithCrf_emitsCrfFlag() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.AV1, crf = 30)
+        )
+        assertEquals("-y -i /in.mp4 -c:v libsvtav1 -c:a copy -crf 30 -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun videoConvert_bitrateOnly_emitsBitrateFlag() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, bitrateKbps = 5000)
+        )
+        assertEquals("-y -i /in.mp4 -c:v libx264 -c:a copy -b:v 5000k -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun videoConvert_crfAndBitrate_crfTakesPrecedence() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, crf = 23, bitrateKbps = 5000)
+        )
+        assertEquals("-y -i /in.mp4 -c:v libx264 -c:a copy -crf 23 -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun videoConvert_hardwareAccel_prependsHwaccel() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, hardwareAccel = true)
+        )
+        assertEquals("-y -hwaccel auto -i /in.mp4 -c:v libx264 -c:a copy -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun videoConvert_hardwareAccelDisabled_omitsHwaccel() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, hardwareAccel = false)
+        )
+        assertEquals("-y -i /in.mp4 -c:v libx264 -c:a copy -movflags +faststart /out.mp4", cmd)
+    }
+
+    @Test
+    fun videoConvert_twoPass_returnsChainedCommands() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, crf = 23, twoPass = true)
+        )
+        assert(cmd.contains("&&"))
+        assert(cmd.contains("-pass 1"))
+        assert(cmd.contains("-pass 2"))
+        assert(cmd.contains("-f null /dev/null"))
+    }
+
+    @Test
+    fun videoConvert_twoPassWithBitrate_usesBitrateInPass2() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, bitrateKbps = 8000, twoPass = true)
+        )
+        assert(cmd.contains("&&"))
+        assert(cmd.contains("-b:v 8000k"))
+    }
+
+    @Test
+    fun videoConvert_scaleAndBitrate_combined() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.H264, scale = "1280:720", bitrateKbps = 3000)
+        )
+        assertEquals(
+            "-y -i /in.mp4 -vf scale=1280:720 -c:v libx264 -c:a copy -b:v 3000k -movflags +faststart /out.mp4",
+            cmd
+        )
+    }
 }

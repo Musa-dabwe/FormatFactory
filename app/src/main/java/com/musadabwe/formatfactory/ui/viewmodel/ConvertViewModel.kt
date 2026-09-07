@@ -15,6 +15,9 @@ import com.musadabwe.formatfactory.data.model.HistoryEntry
 import com.musadabwe.formatfactory.data.export.ExportHelper
 import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
+import com.musadabwe.formatfactory.data.media.ProbeResult
+import com.musadabwe.formatfactory.data.media.StreamProbe
+import com.arthenica.ffmpegkit.FFmpegKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +41,7 @@ val VideoCodec.display: String get() = when (this) {
     VideoCodec.H264 -> "H.264 (LIBX264)"
     VideoCodec.H265 -> "H.265 (LIBX265)"
     VideoCodec.VP9 -> "VP9"
+    VideoCodec.AV1 -> "AV1 (LIBSVTAV1)"
     VideoCodec.COPY -> "COPY"
 }
 
@@ -56,7 +60,10 @@ data class ConvertUiState(
     val sampleRate: Int = 44100,
     val audioFilters: AudioFilterSet = AudioFilterSet(),
     val jobState: FfJobState = FfJobState.Idle,
-    val message: String? = null
+    val message: String? = null,
+    val probeResult: ProbeResult? = null,
+    val availableVideoCodecs: List<VideoCodec> = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1, VideoCodec.COPY),
+    val codecEncoderMap: Map<VideoCodec, String> = emptyMap()
 )
 
 class ConvertViewModel(application: Application) : AndroidViewModel(application) {
@@ -78,7 +85,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                     is FfJobState.Failed -> {
                         recordHistory("ERROR", output = null)
                         _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message}")
                         }
                     }
 
@@ -87,11 +94,51 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+        viewModelScope.launch {
+            val (codecs, encoderMap) = withContext(Dispatchers.IO) { detectAvailableVideoCodecs() }
+            _uiState.update { it.copy(availableVideoCodecs = codecs, codecEncoderMap = encoderMap) }
+        }
     }
 
     fun pickFile(uri: Uri) {
         val name = displayName(uri) ?: uri.lastPathSegment
-        _uiState.update { it.copy(inputUri = uri, inputName = name, message = null) }
+        _uiState.update { it.copy(inputUri = uri, inputName = name, message = null, probeResult = null) }
+        viewModelScope.launch {
+            val probe = withContext(Dispatchers.IO) { probeCached(uri) }
+            if (probe != null) {
+                _uiState.update { state ->
+                    state.copy(
+                        probeResult = probe,
+                        videoCodec = mapSourceCodec(probe.video?.codec),
+                        resolution = mapSourceResolution(probe.video?.width, probe.video?.height),
+                        bitrateKbps = mapSourceBitrate(probe.bitrate),
+                        sampleRate = probe.audio?.sampleRate?.toInt() ?: 44100,
+                        outputFormat = mapSourceFormat(probe.format, state.outputFormat)
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearFile() {
+        _uiState.update {
+            it.copy(
+                inputUri = null,
+                inputName = null,
+                message = null,
+                probeResult = null,
+                videoCodec = VideoCodec.H264,
+                resolution = Resolution.SOURCE,
+                crf = 23,
+                bitrateKbps = 2000,
+                sampleRate = 44100,
+                outputFormat = "MP4",
+                mode = ConvertMode.VIDEO,
+                twoPass = false,
+                hardwareAccel = true,
+                audioFilters = AudioFilterSet()
+            )
+        }
     }
 
     fun pickOutputDir(uri: Uri) {
@@ -193,13 +240,37 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         val ext = state.outputFormat.lowercase()
         val outputFile = File(cacheDir, "out_$stamp.$ext")
         val request = when (state.mode) {
-            ConvertMode.VIDEO -> FFmpegCommandBuilder.Request(
-                inputPath = inputFile.absolutePath,
-                outputPath = outputFile.absolutePath,
-                videoCodec = state.videoCodec,
-                scale = state.resolution.scale,
-                crf = if (state.videoCodec == VideoCodec.H264 || state.videoCodec == VideoCodec.H265) state.crf else null
-            )
+            ConvertMode.VIDEO -> {
+                var videoCodec = state.videoCodec
+                val isWebm = state.outputFormat.equals("WEBM", ignoreCase = true)
+                if (isWebm && videoCodec != VideoCodec.VP9 && videoCodec != VideoCodec.AV1) {
+                    videoCodec = VideoCodec.VP9
+                }
+                val encoderOverride = state.codecEncoderMap[videoCodec]
+                val isHardwareEncoder = encoderOverride?.contains("mediacodec") == true ||
+                    encoderOverride?.contains("v4l2m2m") == true
+                val isCodecReEncodable = videoCodec == VideoCodec.H264 ||
+                    videoCodec == VideoCodec.H265 ||
+                    videoCodec == VideoCodec.AV1 ||
+                    videoCodec == VideoCodec.VP9
+                val useCrf = isCodecReEncodable && !isHardwareEncoder
+                val useBitrate = state.bitrateKbps > 0 && (!useCrf || isHardwareEncoder)
+                val audioCodec = audioCodecFor(state.outputFormat)
+                android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) state.crf else null} bitrate=${if (useBitrate) state.bitrateKbps else null} twoPass=${state.twoPass} audioCodec=${audioCodec?.name}")
+                FFmpegCommandBuilder.Request(
+                    inputPath = inputFile.absolutePath,
+                    outputPath = outputFile.absolutePath,
+                    videoCodec = videoCodec,
+                    videoEncoderOverride = encoderOverride,
+                    audioCodec = audioCodec,
+                    scale = state.resolution.scale,
+                    crf = if (useCrf) state.crf else null,
+                    bitrateKbps = if (useBitrate) state.bitrateKbps else null,
+                    twoPass = state.twoPass,
+                    hardwareAccel = state.hardwareAccel,
+                    passLogDir = cacheDir.absolutePath
+                )
+            }
 
             ConvertMode.AUDIO -> FFmpegCommandBuilder.Request(
                 inputPath = inputFile.absolutePath,
@@ -213,17 +284,131 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         return null
     }
 
-    private fun audioCodecFor(format: String): AudioCodec = when (format.uppercase()) {
+    private fun audioCodecFor(format: String): AudioCodec? = when (format.uppercase()) {
         "MP3" -> AudioCodec.MP3
         "AAC", "M4A" -> AudioCodec.AAC
         "OGG" -> AudioCodec.VORBIS
         "FLAC" -> AudioCodec.FLAC
         "WAV" -> AudioCodec.WAV
         "OPUS" -> AudioCodec.OPUS
-        else -> AudioCodec.COPY
+        "WEBM" -> AudioCodec.VORBIS
+        else -> null
     }
 
     private fun mediaDurationSec(uri: Uri): Double? = MediaDuration.ofUri(getApplication(), uri)
+
+    private fun detectAvailableVideoCodecs(): Pair<List<VideoCodec>, Map<VideoCodec, String>> {
+        return try {
+            val session = FFmpegKit.execute("-encoders")
+            val output = session.output ?: return defaultVideoCodecsWithMap()
+            android.util.Log.d("FFmpegCodec", "Raw output length: ${output.length}")
+            val availableEncoderNames = mutableSetOf<String>()
+            for (line in output.lines()) {
+                val trimmed = line.trim()
+                if (!trimmed.startsWith("V")) continue
+                val parts = trimmed.split("\\s+".toRegex())
+                if (parts.size >= 2) {
+                    availableEncoderNames.add(parts[1].lowercase())
+                }
+            }
+            android.util.Log.d("FFmpegCodec", "Available encoders: $availableEncoderNames")
+            val detected = mutableListOf(VideoCodec.COPY)
+            val encoderMap = mutableMapOf<VideoCodec, String>()
+            for (codec in VideoCodec.entries) {
+                if (codec == VideoCodec.COPY) continue
+                val allNames = listOf(codec.ffmpegName) + codec.altNames
+                val softwareMatch = allNames.firstOrNull {
+                    !it.contains("mediacodec") && !it.contains("v4l2m2m") &&
+                        availableEncoderNames.contains(it.lowercase())
+                }
+                val hwMatch = allNames.firstOrNull {
+                    (it.contains("mediacodec") || it.contains("v4l2m2m")) &&
+                        availableEncoderNames.contains(it.lowercase())
+                }
+                val match = softwareMatch ?: hwMatch
+                if (match != null) {
+                    detected.add(codec)
+                    encoderMap[codec] = match
+                    android.util.Log.d("FFmpegCodec", "${codec.name} -> $match (software=${softwareMatch != null})")
+                }
+            }
+            android.util.Log.d("FFmpegCodec", "Detected: ${detected.map { it.name }}, map: ${encoderMap.map { "${it.key.name}->${it.value}" }}")
+            if (detected.size <= 1) defaultVideoCodecsWithMap() else detected to encoderMap
+        } catch (e: Exception) {
+            android.util.Log.e("FFmpegCodec", "Detection failed", e)
+            defaultVideoCodecsWithMap()
+        }
+    }
+
+    private fun defaultVideoCodecsWithMap(): Pair<List<VideoCodec>, Map<VideoCodec, String>> =
+        listOf(VideoCodec.H264, VideoCodec.VP9, VideoCodec.AV1, VideoCodec.COPY) to emptyMap()
+
+    private fun probeCached(uri: Uri): ProbeResult? {
+        return try {
+            val app = getApplication<Application>()
+            val cached = File(app.cacheDir, "convert_probe_${System.currentTimeMillis()}.src")
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                cached.outputStream().use { out -> input.copyTo(out) }
+            } ?: return null
+            val result = StreamProbe.probe(cached.absolutePath)
+            cached.delete()
+            result
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun mapSourceCodec(codecName: String?): VideoCodec {
+        val available = _uiState.value.availableVideoCodecs
+        val preferred = when {
+            codecName == null -> VideoCodec.H264
+            codecName.contains("h264", ignoreCase = true) -> VideoCodec.H264
+            codecName.contains("h265", ignoreCase = true) || codecName.contains("hevc", ignoreCase = true) -> VideoCodec.H265
+            codecName.contains("vp9", ignoreCase = true) -> VideoCodec.VP9
+            codecName.contains("av1", ignoreCase = true) -> VideoCodec.AV1
+            else -> VideoCodec.H264
+        }
+        if (available.contains(preferred)) return preferred
+        return available.firstOrNull { it != VideoCodec.COPY } ?: VideoCodec.COPY
+    }
+
+    private fun mapSourceResolution(width: Long?, height: Long?): Resolution {
+        if (width == null || height == null) return Resolution.SOURCE
+        val h = maxOf(width, height)
+        return when {
+            h >= 1080 -> Resolution.RES_1080
+            h >= 720 -> Resolution.RES_720
+            h >= 480 -> Resolution.RES_480
+            h >= 360 -> Resolution.RES_360
+            else -> Resolution.SOURCE
+        }
+    }
+
+    private fun mapSourceBitrate(bitrateStr: String?): Int {
+        if (bitrateStr == null) return 2000
+        return try {
+            val bps = bitrateStr.toLong()
+            (bps / 1000).toInt().coerceIn(100, 20_000)
+        } catch (_: Exception) {
+            2000
+        }
+    }
+
+    private fun mapSourceFormat(format: String?, currentFormat: String): String {
+        if (format == null) return currentFormat
+        return when {
+            format.contains("mp4", ignoreCase = true) -> "MP4"
+            format.contains("matroska", ignoreCase = true) || format.contains("mkv", ignoreCase = true) -> "MKV"
+            format.contains("avi", ignoreCase = true) -> "AVI"
+            format.contains("mov", ignoreCase = true) -> "MOV"
+            format.contains("webm", ignoreCase = true) -> "WEBM"
+            format.contains("mpeg", ignoreCase = true) || format.contains("mp3", ignoreCase = true) -> "MP3"
+            format.contains("ogg", ignoreCase = true) -> "OGG"
+            format.contains("flac", ignoreCase = true) -> "FLAC"
+            format.contains("wav", ignoreCase = true) -> "WAV"
+            else -> currentFormat
+        }
+    }
 
     private fun displayName(uri: Uri): String? {
         return try {
