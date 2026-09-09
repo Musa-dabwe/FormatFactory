@@ -136,7 +136,8 @@ fun ConvertScreen(
             probe.video?.let { v ->
                 val res = if (v.width != null && v.height != null) "${v.width}x${v.height}" else null
                 val codec = v.codec?.uppercase() ?: null
-                if (res != null || codec != null) parts += listOfNotNull(res, codec).joinToString(" · ")
+                val rot = if (v.rotationDegrees != 0) "${v.rotationDegrees}deg" else null
+                if (res != null || codec != null) parts += listOfNotNull(res, codec, rot).joinToString(" · ")
             }
             probe.audio?.let { a ->
                 val sr = a.sampleRate?.let { "${it / 1000}KHZ" }
@@ -321,15 +322,25 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
 @Composable
 private fun ResolutionDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) {
     var open by remember { mutableStateOf(false) }
+    val currentLabel = if (uiState.isPortrait && uiState.resolution != Resolution.SOURCE) {
+        uiState.resolution.displayForPortrait()
+    } else {
+        uiState.resolution.display
+    }
     FfDropdownRow(
         label = "Resolution",
-        value = uiState.resolution.display,
+        value = currentLabel,
         onClick = { open = !open }
     )
     if (open) {
         Resolution.entries.forEach { option ->
+            val optionLabel = if (uiState.isPortrait && option != Resolution.SOURCE) {
+                option.displayForPortrait()
+            } else {
+                option.display
+            }
             Text(
-                text = option.display,
+                text = optionLabel,
                 fontSize = 13.sp,
                 color = if (uiState.resolution == option) FfTextPrimary else FfTextSecondary,
                 modifier = Modifier
