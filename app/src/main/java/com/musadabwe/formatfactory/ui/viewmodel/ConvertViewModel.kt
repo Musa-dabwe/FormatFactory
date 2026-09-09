@@ -29,12 +29,29 @@ import java.io.File
 
 enum class ConvertMode { VIDEO, AUDIO }
 
-enum class Resolution(val display: String, val scale: String?) {
+enum class Resolution(val display: String, private val landscapeScale: String?) {
     SOURCE("SOURCE", null),
     RES_1080("1080P (1920X1080)", "1920:1080"),
     RES_720("720P (1280X720)", "1280:720"),
     RES_480("480P (854X480)", "854:480"),
-    RES_360("360P (640X360)", "640:360")
+    RES_360("360P (640X360)", "640:360");
+
+    val scale: String? get() = landscapeScale
+
+    fun displayForPortrait(): String {
+        if (landscapeScale == null) return display
+        val parts = landscapeScale.split(":")
+        if (parts.size != 2) return display
+        val maxDim = parts[0].toIntOrNull() ?: return display
+        return "P ${maxDim}P (${parts[1]}X${parts[0]})"
+    }
+
+    fun scaleForPortrait(): String? {
+        if (landscapeScale == null) return null
+        val parts = landscapeScale.split(":")
+        if (parts.size != 2) return landscapeScale
+        return "${parts[1]}:${parts[0]}"
+    }
 }
 
 val VideoCodec.display: String get() = when (this) {
@@ -62,6 +79,8 @@ data class ConvertUiState(
     val jobState: FfJobState = FfJobState.Idle,
     val message: String? = null,
     val probeResult: ProbeResult? = null,
+    val rotationDegrees: Int = 0,
+    val isPortrait: Boolean = false,
     val availableVideoCodecs: List<VideoCodec> = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1, VideoCodec.COPY),
     val codecEncoderMap: Map<VideoCodec, String> = emptyMap()
 )
@@ -106,9 +125,12 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val probe = withContext(Dispatchers.IO) { probeCached(uri) }
             if (probe != null) {
+                val rot = probe.video?.rotationDegrees ?: 0
                 _uiState.update { state ->
                     state.copy(
                         probeResult = probe,
+                        rotationDegrees = rot,
+                        isPortrait = probe.isPortrait,
                         videoCodec = mapSourceCodec(probe.video?.codec),
                         resolution = mapSourceResolution(probe.video?.width, probe.video?.height),
                         bitrateKbps = mapSourceBitrate(probe.bitrate),
@@ -136,7 +158,9 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 mode = ConvertMode.VIDEO,
                 twoPass = false,
                 hardwareAccel = true,
-                audioFilters = AudioFilterSet()
+                audioFilters = AudioFilterSet(),
+                rotationDegrees = 0,
+                isPortrait = false
             )
         }
     }
@@ -256,19 +280,21 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 val useCrf = isCodecReEncodable && !isHardwareEncoder
                 val useBitrate = state.bitrateKbps > 0 && (!useCrf || isHardwareEncoder)
                 val audioCodec = audioCodecFor(state.outputFormat)
-                android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) state.crf else null} bitrate=${if (useBitrate) state.bitrateKbps else null} twoPass=${state.twoPass} audioCodec=${audioCodec?.name}")
+                android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) state.crf else null} bitrate=${if (useBitrate) state.bitrateKbps else null} twoPass=${state.twoPass} audioCodec=${audioCodec?.name} rotation=${state.rotationDegrees} portrait=${state.isPortrait}")
+                val scaleStr = if (state.isPortrait) state.resolution.scaleForPortrait() else state.resolution.scale
                 FFmpegCommandBuilder.Request(
                     inputPath = inputFile.absolutePath,
                     outputPath = outputFile.absolutePath,
                     videoCodec = videoCodec,
                     videoEncoderOverride = encoderOverride,
                     audioCodec = audioCodec,
-                    scale = state.resolution.scale,
+                    scale = scaleStr,
                     crf = if (useCrf) state.crf else null,
                     bitrateKbps = if (useBitrate) state.bitrateKbps else null,
                     twoPass = state.twoPass,
                     hardwareAccel = state.hardwareAccel,
-                    passLogDir = cacheDir.absolutePath
+                    passLogDir = cacheDir.absolutePath,
+                    rotationDegrees = state.rotationDegrees
                 )
             }
 
