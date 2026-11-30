@@ -4,17 +4,23 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.Log
 import com.arthenica.ffmpegkit.Session
 import com.arthenica.ffmpegkit.Statistics
+import com.musadabwe.formatfactory.data.export.JobMetadata
+import com.musadabwe.formatfactory.data.export.JobResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 sealed interface FfJobState {
     data object Idle : FfJobState
@@ -34,11 +40,19 @@ class FFmpegRepository private constructor() {
     private val _state = MutableStateFlow<FfJobState>(FfJobState.Idle)
     val state: StateFlow<FfJobState> = _state.asStateFlow()
 
+    // One-shot completion events carrying the job's own metadata. Only the
+    // application-scoped coordinator collects this; ViewModels keep using
+    // `state` for UI progress/status only.
+    private val _results = MutableSharedFlow<JobResult>(extraBufferCapacity = 16)
+    val results: SharedFlow<JobResult> = _results.asSharedFlow()
+
     private val _log = MutableStateFlow("")
     val log: StateFlow<String> = _log.asStateFlow()
 
     private val _currentLabel = MutableStateFlow<String?>(null)
     val currentLabel: StateFlow<String?> = _currentLabel.asStateFlow()
+
+    private val nextJobId = AtomicLong(1L)
 
     @Volatile
     private var sessionId: Long? = null
@@ -46,21 +60,23 @@ class FFmpegRepository private constructor() {
     @Volatile
     private var runningJob: Job? = null
 
-    fun execute(request: FFmpegCommandBuilder.Request, totalDurationSec: Double? = null) {
+    fun execute(request: FFmpegCommandBuilder.Request, metadata: JobMetadata, totalDurationSec: Double? = null) {
         val command = FFmpegCommandBuilder.build(request)
         android.util.Log.d("FFmpegExec", "Command: $command")
         if (command.contains(" && ")) {
-            executeChained(command.split(" && "), request.outputPath, totalDurationSec)
+            executeChained(command.split(" && "), request.outputPath, metadata, totalDurationSec)
         } else {
-            execute(command, request.outputPath, totalDurationSec)
+            execute(command, request.outputPath, metadata, totalDurationSec)
         }
     }
 
-    private fun executeChained(commands: List<String>, outputPath: String, totalDurationSec: Double?) {
-        cancel()
-        _log.value = ""
-        _currentLabel.value = java.io.File(outputPath).name
-        _state.value = FfJobState.Running(0f)
+    private fun executeChained(
+        commands: List<String>,
+        outputPath: String,
+        metadata: JobMetadata,
+        totalDurationSec: Double?
+    ) {
+        val jobId = startJob(outputPath, metadata)
         runningJob = scope.launch {
             for ((index, cmd) in commands.withIndex()) {
                 if (!isActive) return@launch
@@ -68,13 +84,16 @@ class FFmpegRepository private constructor() {
                 val success = executeSync(cmd)
                 if (!success) {
                     if (!isActive) return@launch
+                    val message = "Pass ${index + 1} failed"
                     _state.update { current ->
-                        if (current is FfJobState.Running) FfJobState.Failed("Pass ${index + 1} failed") else current
+                        if (current is FfJobState.Running) FfJobState.Failed(message) else current
                     }
+                    publish(JobResult.failed(jobId, message, metadata))
                     return@launch
                 }
             }
             _state.value = FfJobState.Completed(outputPath)
+            publish(JobResult.completed(jobId, outputPath, metadata))
         }
     }
 
@@ -87,20 +106,31 @@ class FFmpegRepository private constructor() {
         }
     }
 
-    fun execute(command: String, outputPath: String, totalDurationSec: Double? = null) {
-        cancel()
-        _log.value = ""
-        _currentLabel.value = java.io.File(outputPath).name
-        _state.value = FfJobState.Running(0f)
+    fun execute(
+        command: String,
+        outputPath: String,
+        metadata: JobMetadata,
+        totalDurationSec: Double? = null
+    ) {
+        val jobId = startJob(outputPath, metadata)
         val session = FFmpegKit.executeAsync(
             command,
             { finished: Session ->
                 sessionId = null
                 val rc = finished.returnCode
-                _state.value = when {
-                    rc?.isValueSuccess == true -> FfJobState.Completed(outputPath)
-                    rc?.isValueCancel == true -> FfJobState.Cancelled
-                    else -> FfJobState.Failed((finished.output ?: finished.failStackTrace ?: "No output").take(5000))
+                when {
+                    rc?.isValueSuccess == true -> {
+                        _state.value = FfJobState.Completed(outputPath)
+                        publish(JobResult.completed(jobId, outputPath, metadata))
+                    }
+
+                    rc?.isValueCancel == true -> _state.value = FfJobState.Cancelled
+
+                    else -> {
+                        val message = (finished.output ?: finished.failStackTrace ?: "No output").take(5000)
+                        _state.value = FfJobState.Failed(message)
+                        publish(JobResult.failed(jobId, message, metadata))
+                    }
                 }
             },
             { line: Log ->
@@ -116,6 +146,19 @@ class FFmpegRepository private constructor() {
             }
         )
         sessionId = session.sessionId
+    }
+
+    private fun startJob(outputPath: String, metadata: JobMetadata): Long {
+        val jobId = nextJobId.getAndIncrement()
+        cancel()
+        _log.value = ""
+        _currentLabel.value = java.io.File(outputPath).name
+        _state.value = FfJobState.Running(0f)
+        return jobId
+    }
+
+    private fun publish(result: JobResult) {
+        scope.launch { _results.emit(result) }
     }
 
     fun cancel() {

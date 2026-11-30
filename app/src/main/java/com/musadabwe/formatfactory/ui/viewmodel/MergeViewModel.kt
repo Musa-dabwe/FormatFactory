@@ -4,14 +4,13 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.musadabwe.formatfactory.data.db.FormatFactoryDb
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
+import com.musadabwe.formatfactory.data.export.JobMetadata
+import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
-import com.musadabwe.formatfactory.data.media.MediaStoreExport
 import com.musadabwe.formatfactory.data.media.StreamProbe
-import com.musadabwe.formatfactory.data.model.HistoryEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +43,8 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
     private data class ReencodeRetry(
         val command: String,
         val outputPath: String,
-        val totalDurationSec: Double
+        val totalDurationSec: Double,
+        val metadata: JobMetadata
     )
 
     private var pendingReencode: ReencodeRetry? = null
@@ -54,11 +54,13 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            // UI only (plus the re-encode retry). Export + history are owned by
+            // the application-scoped JobCompletionCoordinator.
             repository.state.collect { job ->
                 when (job) {
                     is FfJobState.Completed -> {
                         pendingReencode = null
-                        export(job.outputPath)
+                        _uiState.update { it.copy(jobState = FfJobState.Idle, message = "DONE") }
                     }
 
                     is FfJobState.Failed -> {
@@ -75,10 +77,10 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                             repository.execute(
                                 fallback.command,
                                 fallback.outputPath,
+                                fallback.metadata,
                                 fallback.totalDurationSec
                             )
                         } else {
-                            recordHistory("ERROR", outputPath = null)
                             _uiState.update {
                                 it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
                             }
@@ -190,6 +192,12 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 if (cached.size != s.items.size) return "CANNOT READ SELECTED FILE"
 
                 val extension = s.items.first().name.substringAfterLast(".", "mp4").lowercase()
+                val metadata = JobMetadata(
+                    inputName = s.items.first().name,
+                    outputExtension = extension,
+                    category = if (AudioExtensions.contains(extension)) ExportCategory.AUDIO else ExportCategory.VIDEO,
+                    nameSuffix = "concat"
+                )
                 val outputFile = File(cacheDir, "merge_out_$stamp.$extension")
                 val probes = cached.map { StreamProbe.probe(it.absolutePath) }
                 val sameExtension = s.items.all { it.name.substringAfterLast(".", "mp4").lowercase() == extension }
@@ -213,7 +221,8 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                             hasAudio = hasAudio
                         ),
                         outputPath = outputFile.absolutePath,
-                        totalDurationSec = s.items.sumOf { it.durationSec }
+                        totalDurationSec = s.items.sumOf { it.durationSec },
+                        metadata = metadata
                     )
                 } else {
                     command = FFmpegCommandBuilder.buildConcatFilter(
@@ -226,7 +235,7 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val total = s.items.sumOf { it.durationSec }
                 _uiState.update { it.copy(activePath = activePath) }
-                repository.execute(command, outputFile.absolutePath, total)
+                repository.execute(command, outputFile.absolutePath, metadata, total)
             }
 
             MergeMode.ADD_AUDIO -> {
@@ -235,6 +244,12 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 val video = cacheFile(app, videoItem.uri, "av_in_$stamp.mp4") ?: return "CANNOT READ SELECTED VIDEO"
                 val audio = cacheFile(app, audioItem.uri, "audio_in_$stamp.src") ?: return "CANNOT READ SELECTED AUDIO"
                 val outputFile = File(cacheDir, "av_out_$stamp.mp4")
+                val metadata = JobMetadata(
+                    inputName = videoItem.name,
+                    outputExtension = "mp4",
+                    category = ExportCategory.VIDEO,
+                    nameSuffix = "audio"
+                )
                 val command = FFmpegCommandBuilder.buildAddAudio(
                     videoPath = video.absolutePath,
                     audioPath = audio.absolutePath,
@@ -243,7 +258,7 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val total = maxOf(videoItem.durationSec, audioItem.durationSec)
                 _uiState.update { it.copy(activePath = if (s.mix) "MIX" else "REPLACE") }
-                repository.execute(command, outputFile.absolutePath, total)
+                repository.execute(command, outputFile.absolutePath, metadata, total)
             }
         }
         return null
@@ -258,55 +273,6 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
             target
         } catch (_: Exception) {
             null
-        }
-    }
-
-    private suspend fun export(sourcePath: String) {
-        val s = _uiState.value
-        val done = withContext(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val source = File(sourcePath)
-            val isConcat = s.mode == MergeMode.CONCAT
-            val prefix = if (isConcat) {
-                (s.items.firstOrNull()?.name ?: "merge").substringBeforeLast(".")
-            } else {
-                (s.videoSlot?.name ?: "video").substringBeforeLast(".")
-            }
-            val ext = sourcePath.substringAfterLast(".", "mp4")
-            val suffix = if (isConcat) "concat" else "audio"
-            val isAudio = if (isConcat) AudioExtensions.contains(ext.lowercase()) else false
-            MediaStoreExport.exportConvertedFile(
-                app = app,
-                source = source,
-                displayName = "${prefix}_${suffix}_${System.currentTimeMillis()}.$ext",
-                isAudio = isAudio
-            )
-        }
-        recordHistory(if (done) "DONE" else "EXPORT FAILED", outputPath = sourcePath)
-        _uiState.update {
-            it.copy(jobState = FfJobState.Idle, message = if (done) "DONE" else "EXPORT FAILED")
-        }
-    }
-
-    private suspend fun recordHistory(status: String, outputPath: String?) {
-        try {
-            val s = _uiState.value
-            val label = if (s.mode == MergeMode.CONCAT) {
-                s.items.firstOrNull()?.name ?: "MERGE"
-            } else {
-                s.videoSlot?.name ?: "MERGE"
-            }
-            FormatFactoryDb.historyDao().insert(
-                HistoryEntry(
-                    timestamp = System.currentTimeMillis(),
-                    inputPath = label,
-                    outputPath = outputPath?.substringAfterLast('/') ?: label,
-                    status = status,
-                    durationMs = 0L
-                )
-            )
-        } catch (_: Exception) {
-            // history must never break a merge
         }
     }
 
