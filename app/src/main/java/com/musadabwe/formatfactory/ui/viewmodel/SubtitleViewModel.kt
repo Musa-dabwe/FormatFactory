@@ -4,14 +4,13 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.musadabwe.formatfactory.data.db.FormatFactoryDb
-import com.musadabwe.formatfactory.data.export.ExportHelper
+import com.musadabwe.formatfactory.data.export.ExportTarget
+import com.musadabwe.formatfactory.data.export.JobMetadata
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
-import com.musadabwe.formatfactory.data.model.HistoryEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,14 +40,15 @@ class SubtitleViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
+            // UI only — export/history are handled by JobCompletionCoordinator.
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> export(job.outputPath)
-                    is FfJobState.Failed -> {
-                        recordHistory("ERROR", output = null)
-                        _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
-                        }
+                    is FfJobState.Completed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "DONE")
+                    }
+
+                    is FfJobState.Failed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
                     }
 
                     is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
@@ -145,52 +145,22 @@ class SubtitleViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         }
-        repository.execute(command, outputFile.absolutePath, MediaDuration.ofUri(app, state.inputUri))
+        val isSrt = outputFile.extension.equals("srt", ignoreCase = true)
+        val metadata = JobMetadata(
+            inputName = state.inputName ?: "UNKNOWN",
+            outputExtension = outputFile.extension.lowercase(),
+            category = ExportCategory.VIDEO,
+            nameSuffix = if (isSrt) "extracted" else "subtitle",
+            target = if (isSrt) ExportTarget.APP_FILES else ExportTarget.MEDIA_STORE
+        )
+        repository.execute(
+            command,
+            outputFile.absolutePath,
+            metadata,
+            MediaDuration.ofUri(app, state.inputUri),
+            stage = "APPLYING SUBTITLES"
+        )
         return null
-    }
-
-    private suspend fun export(sourcePath: String) {
-        val state = _uiState.value
-        val isSrt = sourcePath.endsWith(".srt", ignoreCase = true)
-        val done = withContext(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val base = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
-            if (isSrt) {
-                // MediaStore has no subtitle collection; write the SRT into the app's external files dir.
-                val dir = app.getExternalFilesDir(null) ?: return@withContext false
-                val target = File(dir, "${base}_extracted_${System.currentTimeMillis()}.srt")
-                runCatching { File(sourcePath).copyTo(target, overwrite = true) }.isSuccess
-            } else {
-                val display = "${base}_subtitle_${System.currentTimeMillis()}.mp4"
-                ExportHelper.exportToMediaStore(
-                    app = app, source = File(sourcePath), displayName = display, category = ExportCategory.VIDEO
-                )
-            }
-        }
-        recordHistory(if (done) "DONE" else "EXPORT FAILED", output = sourcePath)
-        _uiState.update {
-            it.copy(
-                jobState = FfJobState.Idle,
-                message = if (done) (if (isSrt) "SRT SAVED TO APP FILES" else "DONE") else "EXPORT FAILED"
-            )
-        }
-    }
-
-    private suspend fun recordHistory(state: String, output: String?) {
-        try {
-            val current = _uiState.value
-            FormatFactoryDb.historyDao().insert(
-                HistoryEntry(
-                    timestamp = System.currentTimeMillis(),
-                    inputPath = current.inputName ?: "UNKNOWN",
-                    outputPath = output?.substringAfterLast('/') ?: current.inputName ?: "",
-                    status = state,
-                    durationMs = 0L
-                )
-            )
-        } catch (_: Exception) {
-            // history must never break an operation
-        }
     }
 
     private fun displayName(uri: Uri): String? =

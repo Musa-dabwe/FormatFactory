@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.ui.components.FfDropdownRow
+import com.musadabwe.formatfactory.ui.components.FfJobProgress
 import com.musadabwe.formatfactory.ui.components.FfOutputChip
 import com.musadabwe.formatfactory.ui.components.FfPrimaryButton
 import com.musadabwe.formatfactory.ui.components.FfScreenTitle
@@ -158,9 +159,9 @@ fun GifScreen(viewModel: GifViewModel = viewModel()) {
             }
         }
 
-        if (uiState.jobState is FfJobState.Running) {
+        (uiState.jobState as? FfJobState.Running)?.let { running ->
             Spacer(Modifier.height(12.dp))
-            Text("CREATING GIF...", fontSize = 12.sp, color = FfTextPrimary)
+            FfJobProgress(running)
         }
         uiState.message?.let { message ->
             Spacer(Modifier.height(12.dp))

@@ -4,8 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.musadabwe.formatfactory.data.db.FormatFactoryDb
-import com.musadabwe.formatfactory.data.export.ExportHelper
+import com.musadabwe.formatfactory.data.export.JobMetadata
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.WatermarkColor
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.WatermarkPosition
@@ -13,7 +12,6 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
-import com.musadabwe.formatfactory.data.model.HistoryEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,14 +48,15 @@ class WatermarkViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         viewModelScope.launch {
+            // UI only — export/history are handled by JobCompletionCoordinator.
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> export(job.outputPath)
-                    is FfJobState.Failed -> {
-                        recordHistory("ERROR", output = null)
-                        _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
-                        }
+                    is FfJobState.Completed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "DONE")
+                    }
+
+                    is FfJobState.Failed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
                     }
 
                     is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
@@ -155,41 +154,19 @@ class WatermarkViewModel(application: Application) : AndroidViewModel(applicatio
                 opacity = state.opacity
             )
         }
-        repository.execute(command, outputFile.absolutePath, MediaDuration.ofUri(app, state.inputUri))
+        repository.execute(
+            command,
+            outputFile.absolutePath,
+            JobMetadata(
+                inputName = state.inputName ?: "UNKNOWN",
+                outputExtension = "mp4",
+                category = ExportCategory.VIDEO,
+                nameSuffix = "watermark"
+            ),
+            MediaDuration.ofUri(app, state.inputUri),
+            stage = "APPLYING WATERMARK"
+        )
         return null
-    }
-
-    private suspend fun export(sourcePath: String) {
-        val state = _uiState.value
-        val done = withContext(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val base = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
-            val display = "${base}_watermark_${System.currentTimeMillis()}.mp4"
-            ExportHelper.exportToMediaStore(
-                app = app, source = File(sourcePath), displayName = display, category = ExportCategory.VIDEO
-            )
-        }
-        recordHistory(if (done) "DONE" else "EXPORT FAILED", output = sourcePath)
-        _uiState.update {
-            it.copy(jobState = FfJobState.Idle, message = if (done) "DONE" else "EXPORT FAILED")
-        }
-    }
-
-    private suspend fun recordHistory(state: String, output: String?) {
-        try {
-            val current = _uiState.value
-            FormatFactoryDb.historyDao().insert(
-                HistoryEntry(
-                    timestamp = System.currentTimeMillis(),
-                    inputPath = current.inputName ?: "UNKNOWN",
-                    outputPath = output?.substringAfterLast('/') ?: current.inputName ?: "",
-                    status = state,
-                    durationMs = 0L
-                )
-            )
-        } catch (_: Exception) {
-            // history must never break a conversion
-        }
     }
 
     private fun displayName(uri: Uri): String? =

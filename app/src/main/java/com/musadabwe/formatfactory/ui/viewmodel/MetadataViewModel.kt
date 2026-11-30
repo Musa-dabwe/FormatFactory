@@ -4,15 +4,14 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.musadabwe.formatfactory.data.db.FormatFactoryDb
-import com.musadabwe.formatfactory.data.export.ExportHelper
+import com.musadabwe.formatfactory.data.export.JobMetadata
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.media.ExportCategory
+import com.musadabwe.formatfactory.data.media.MediaDuration
 import com.musadabwe.formatfactory.data.media.ProbeResult
 import com.musadabwe.formatfactory.data.media.StreamProbe
-import com.musadabwe.formatfactory.data.model.HistoryEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,14 +49,15 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
+            // UI only — export/history are handled by JobCompletionCoordinator.
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> export(job.outputPath)
-                    is FfJobState.Failed -> {
-                        recordHistory("ERROR", output = null)
-                        _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
-                        }
+                    is FfJobState.Completed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "DONE")
+                    }
+
+                    is FfJobState.Failed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
                     }
 
                     is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
@@ -152,43 +152,19 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
                 stripAll = state.stripAll
             )
         )
-        repository.execute(command, outputFile.absolutePath)
+        repository.execute(
+            command,
+            outputFile.absolutePath,
+            JobMetadata(
+                inputName = state.inputName ?: "UNKNOWN",
+                outputExtension = ext,
+                category = if (isAudioExt(ext)) ExportCategory.AUDIO else ExportCategory.VIDEO,
+                nameSuffix = "tagged"
+            ),
+            totalDurationSec = state.inputUri?.let { MediaDuration.ofUri(app, it) },
+            stage = "SAVING METADATA"
+        )
         return null
-    }
-
-    private suspend fun export(sourcePath: String) {
-        val state = _uiState.value
-        val done = withContext(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val base = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
-            val ext = sourcePath.substringAfterLast(".", "mp3")
-            val display = "${base}_tagged_${System.currentTimeMillis()}.$ext"
-            val category = if (isAudioExt(ext)) ExportCategory.AUDIO else ExportCategory.VIDEO
-            ExportHelper.exportToMediaStore(
-                app = app, source = File(sourcePath), displayName = display, category = category
-            )
-        }
-        recordHistory(if (done) "DONE" else "EXPORT FAILED", output = sourcePath)
-        _uiState.update {
-            it.copy(jobState = FfJobState.Idle, message = if (done) "DONE" else "EXPORT FAILED")
-        }
-    }
-
-    private suspend fun recordHistory(state: String, output: String?) {
-        try {
-            val current = _uiState.value
-            FormatFactoryDb.historyDao().insert(
-                HistoryEntry(
-                    timestamp = System.currentTimeMillis(),
-                    inputPath = current.inputName ?: "UNKNOWN",
-                    outputPath = output?.substringAfterLast('/') ?: current.inputName ?: "",
-                    status = state,
-                    durationMs = 0L
-                )
-            )
-        } catch (_: Exception) {
-            // history must never break an operation
-        }
     }
 
     private fun displayName(uri: Uri): String? =

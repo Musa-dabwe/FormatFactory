@@ -26,7 +26,7 @@ import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.ui.components.FfBadgeState
 import com.musadabwe.formatfactory.ui.components.FfDestructiveButton
 import com.musadabwe.formatfactory.ui.components.FfLogBox
-import com.musadabwe.formatfactory.ui.components.FfProgressBar
+import com.musadabwe.formatfactory.ui.components.FfJobProgress
 import com.musadabwe.formatfactory.ui.components.FfScreenTitle
 import com.musadabwe.formatfactory.ui.components.FfSectionHeader
 import com.musadabwe.formatfactory.ui.components.FfStatusBadge
@@ -66,9 +66,7 @@ fun BatchScreen(viewModel: BatchViewModel = viewModel()) {
                 FfStatusBadge(FfBadgeState.RUNNING)
             }
             Spacer(Modifier.height(8.dp))
-            FfProgressBar(running.progress)
-            Spacer(Modifier.height(4.dp))
-            Text("${(running.progress * 100).toInt()}% COMPLETE", fontSize = 11.sp, color = FfTextSecondary)
+            FfJobProgress(running)
             Spacer(Modifier.height(8.dp))
             FfLogBox(text = uiState.progressLog, modifier = Modifier.height(140.dp))
             Spacer(Modifier.height(8.dp))

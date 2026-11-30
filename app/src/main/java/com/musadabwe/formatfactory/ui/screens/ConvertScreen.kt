@@ -37,6 +37,7 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.ui.components.FfCard
 import com.musadabwe.formatfactory.ui.components.FfDropdownRow
+import com.musadabwe.formatfactory.ui.components.FfJobProgress
 import com.musadabwe.formatfactory.ui.components.FfOutputChip
 import com.musadabwe.formatfactory.ui.components.FfPrimaryButton
 import com.musadabwe.formatfactory.ui.components.FfScreenTitle
@@ -278,9 +279,9 @@ fun ConvertScreen(
                 color = if (message.startsWith("ERROR")) FfError else FfTextSecondary
             )
         }
-        if (uiState.jobState is FfJobState.Running) {
+        (uiState.jobState as? FfJobState.Running)?.let { running ->
             Spacer(Modifier.height(12.dp))
-            Text("CONVERTING...", fontSize = 12.sp, color = FfTextPrimary)
+            FfJobProgress(running)
         }
 
         Spacer(Modifier.height(24.dp))

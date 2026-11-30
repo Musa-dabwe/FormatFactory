@@ -7,10 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
-import com.musadabwe.formatfactory.data.db.FormatFactoryDb
-import com.musadabwe.formatfactory.data.model.HistoryEntry
+import com.musadabwe.formatfactory.data.export.JobMetadata
 import com.musadabwe.formatfactory.data.media.MediaDuration
-import com.musadabwe.formatfactory.data.export.ExportHelper
 import com.musadabwe.formatfactory.data.media.ExportCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,14 +39,15 @@ class TrimViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            // UI only — export/history are handled by JobCompletionCoordinator.
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> export(job.outputPath)
-                    is FfJobState.Failed -> {
-                        recordHistory("ERROR", output = null)
-                        _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
-                        }
+                    is FfJobState.Completed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "DONE")
+                    }
+
+                    is FfJobState.Failed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
                     }
 
                     is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
@@ -130,50 +129,16 @@ class TrimViewModel(application: Application) : AndroidViewModel(application) {
                 clipDurationSec = clipSec,
                 precise = state.precise
             ),
-            totalDurationSec = clipSec
+            metadata = JobMetadata(
+                inputName = state.inputName ?: "UNKNOWN",
+                outputExtension = ext,
+                category = if (AudioExtensions.contains(ext.lowercase())) ExportCategory.AUDIO else ExportCategory.VIDEO,
+                nameSuffix = "cut"
+            ),
+            totalDurationSec = clipSec,
+            stage = "TRIMMING"
         )
         return null
-    }
-
-    private suspend fun export(sourcePath: String) {
-        val state = _uiState.value
-        val done = withContext(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val source = File(sourcePath)
-            val base = state.inputName?.substringBeforeLast(".") ?: "clip"
-            val ext = state.inputName?.substringAfterLast(".", "mp4") ?: "mp4"
-            val isAudio = AudioExtensions.contains(ext.lowercase())
-            ExportHelper.exportToMediaStore(
-                app = app,
-                source = source,
-                displayName = "${base}_cut_${System.currentTimeMillis()}.$ext",
-                category = if (isAudio) ExportCategory.AUDIO else ExportCategory.VIDEO
-            )
-        }
-        recordHistory(if (done) "DONE" else "EXPORT FAILED", output = sourcePath)
-        _uiState.update {
-            it.copy(
-                jobState = FfJobState.Idle,
-                message = if (done) "DONE" else "EXPORT FAILED"
-            )
-        }
-    }
-
-    private suspend fun recordHistory(state: String, output: String?) {
-        try {
-            val current = _uiState.value
-            FormatFactoryDb.historyDao().insert(
-                HistoryEntry(
-                    timestamp = System.currentTimeMillis(),
-                    inputPath = current.inputName ?: "UNKNOWN",
-                    outputPath = output?.substringAfterLast('/') ?: current.inputName ?: "",
-                    status = state,
-                    durationMs = 0L
-                )
-            )
-        } catch (_: Exception) {
-            // history must never break a trim
-        }
     }
 
     private fun displayName(uri: Uri): String? {

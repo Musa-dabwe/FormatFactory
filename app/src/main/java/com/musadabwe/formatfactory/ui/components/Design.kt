@@ -38,6 +38,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
+import com.musadabwe.formatfactory.data.ffmpeg.ProgressEstimator
 import com.musadabwe.formatfactory.ui.theme.FfBorder
 import com.musadabwe.formatfactory.ui.theme.FfElevated
 import com.musadabwe.formatfactory.ui.theme.FfError
@@ -383,6 +385,37 @@ fun FfProgressBar(progress: Float, modifier: Modifier = Modifier) {
                 .fillMaxHeight()
                 .background(FfTextPrimary)
         )
+    }
+}
+
+/**
+ * The standard running-job readout: stage label, 4dp bar, percentage and ETA.
+ * Unknown duration (or a job without statistics) shows an empty bar and
+ * "ESTIMATING..." instead of a misleading number.
+ */
+@Composable
+fun FfJobProgress(state: FfJobState.Running, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(text = state.stage.uppercase(), fontSize = 12.sp, color = FfTextPrimary)
+        Spacer(Modifier.height(8.dp))
+        FfProgressBar(if (state.indeterminate) 0f else state.progress)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (state.indeterminate) {
+                "ESTIMATING..."
+            } else {
+                "${(state.progress * 100).toInt()}% COMPLETE"
+            },
+            fontSize = 11.sp,
+            color = FfTextSecondary
+        )
+        if (!state.indeterminate) {
+            Text(
+                text = ProgressEstimator.formatRemainingTime(state.etaSeconds),
+                fontSize = 11.sp,
+                color = FfTextSecondary
+            )
+        }
     }
 }
 

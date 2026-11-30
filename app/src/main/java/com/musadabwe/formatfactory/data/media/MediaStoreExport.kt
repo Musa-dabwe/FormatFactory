@@ -32,6 +32,9 @@ object MediaStoreExport {
         displayName: String,
         category: ExportCategory
     ): Boolean {
+        // Validate the source BEFORE inserting anything into MediaStore; an
+        // absent or empty output must never leave a row or a 0-byte file behind.
+        if (!ExportSources.isExportable(source)) return false
         return try {
             val mime = when (category) {
                 ExportCategory.VIDEO -> "video/*"
@@ -60,10 +63,24 @@ object MediaStoreExport {
             }
             val resolver = app.contentResolver
             val uri = resolver.insert(collection, values) ?: return false
-            resolver.openOutputStream(uri)?.use { out ->
-                source.inputStream().use { it.copyTo(out) }
-                out.flush()
-            } ?: return false
+            val out = try {
+                resolver.openOutputStream(uri)
+            } catch (_: Exception) {
+                null
+            }
+            if (out == null) {
+                runCatching { resolver.delete(uri, null, null) }
+                return false
+            }
+            try {
+                out.use { dest ->
+                    source.inputStream().use { it.copyTo(dest) }
+                    dest.flush()
+                }
+            } catch (_: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                return false
+            }
             source.delete()
             true
         } catch (_: Exception) {

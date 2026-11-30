@@ -4,21 +4,32 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.Log
 import com.arthenica.ffmpegkit.Session
 import com.arthenica.ffmpegkit.Statistics
+import com.musadabwe.formatfactory.data.export.JobMetadata
+import com.musadabwe.formatfactory.data.export.JobResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 sealed interface FfJobState {
     data object Idle : FfJobState
-    data class Running(val progress: Float) : FfJobState
+    data class Running(
+        val progress: Float,
+        val etaSeconds: Long? = null,
+        val indeterminate: Boolean = false,
+        val stage: String = "PROCESSING"
+    ) : FfJobState
     data class Completed(val outputPath: String) : FfJobState
     data class Failed(val message: String) : FfJobState
     data object Cancelled : FfJobState
@@ -34,11 +45,19 @@ class FFmpegRepository private constructor() {
     private val _state = MutableStateFlow<FfJobState>(FfJobState.Idle)
     val state: StateFlow<FfJobState> = _state.asStateFlow()
 
+    // One-shot completion events carrying the job's own metadata. Only the
+    // application-scoped coordinator collects this; ViewModels keep using
+    // `state` for UI progress/status only.
+    private val _results = MutableSharedFlow<JobResult>(extraBufferCapacity = 16)
+    val results: SharedFlow<JobResult> = _results.asSharedFlow()
+
     private val _log = MutableStateFlow("")
     val log: StateFlow<String> = _log.asStateFlow()
 
     private val _currentLabel = MutableStateFlow<String?>(null)
     val currentLabel: StateFlow<String?> = _currentLabel.asStateFlow()
+
+    private val nextJobId = AtomicLong(1L)
 
     @Volatile
     private var sessionId: Long? = null
@@ -46,35 +65,61 @@ class FFmpegRepository private constructor() {
     @Volatile
     private var runningJob: Job? = null
 
-    fun execute(request: FFmpegCommandBuilder.Request, totalDurationSec: Double? = null) {
+    @Volatile
+    private var jobStartedAtMs = 0L
+
+    @Volatile
+    private var lastProgress = 0f
+
+    fun execute(
+        request: FFmpegCommandBuilder.Request,
+        metadata: JobMetadata,
+        totalDurationSec: Double? = null,
+        stage: String = "PROCESSING"
+    ) {
         val command = FFmpegCommandBuilder.build(request)
         android.util.Log.d("FFmpegExec", "Command: $command")
         if (command.contains(" && ")) {
-            executeChained(command.split(" && "), request.outputPath, totalDurationSec)
+            executeChained(command.split(" && "), request.outputPath, metadata, totalDurationSec, stage)
         } else {
-            execute(command, request.outputPath, totalDurationSec)
+            execute(command, request.outputPath, metadata, totalDurationSec, stage)
         }
     }
 
-    private fun executeChained(commands: List<String>, outputPath: String, totalDurationSec: Double?) {
-        cancel()
-        _log.value = ""
-        _currentLabel.value = java.io.File(outputPath).name
-        _state.value = FfJobState.Running(0f)
+    private fun executeChained(
+        commands: List<String>,
+        outputPath: String,
+        metadata: JobMetadata,
+        totalDurationSec: Double?,
+        stage: String
+    ) {
+        // executeSync runs without a statistics callback, so there is no honest
+        // percentage or ETA for chained (two-pass) jobs.
+        val jobId = startJob(outputPath, metadata, statisticsAvailable = false, stage = stage)
         runningJob = scope.launch {
             for ((index, cmd) in commands.withIndex()) {
                 if (!isActive) return@launch
                 _log.update { it + "\n--- PASS ${index + 1}/${commands.size} ---\n" }
+                _state.update { current ->
+                    if (current is FfJobState.Running) {
+                        current.copy(stage = "$stage PASS ${index + 1}/${commands.size}", indeterminate = true)
+                    } else {
+                        current
+                    }
+                }
                 val success = executeSync(cmd)
                 if (!success) {
                     if (!isActive) return@launch
+                    val message = "Pass ${index + 1} failed"
                     _state.update { current ->
-                        if (current is FfJobState.Running) FfJobState.Failed("Pass ${index + 1} failed") else current
+                        if (current is FfJobState.Running) FfJobState.Failed(message) else current
                     }
+                    publish(JobResult.failed(jobId, message, metadata))
                     return@launch
                 }
             }
             _state.value = FfJobState.Completed(outputPath)
+            publish(JobResult.completed(jobId, outputPath, metadata))
         }
     }
 
@@ -87,20 +132,37 @@ class FFmpegRepository private constructor() {
         }
     }
 
-    fun execute(command: String, outputPath: String, totalDurationSec: Double? = null) {
-        cancel()
-        _log.value = ""
-        _currentLabel.value = java.io.File(outputPath).name
-        _state.value = FfJobState.Running(0f)
+    fun execute(
+        command: String,
+        outputPath: String,
+        metadata: JobMetadata,
+        totalDurationSec: Double? = null,
+        stage: String = "PROCESSING"
+    ) {
+        val jobId = startJob(
+            outputPath = outputPath,
+            metadata = metadata,
+            statisticsAvailable = totalDurationSec != null && totalDurationSec > 0.0 && totalDurationSec.isFinite(),
+            stage = stage
+        )
         val session = FFmpegKit.executeAsync(
             command,
             { finished: Session ->
                 sessionId = null
                 val rc = finished.returnCode
-                _state.value = when {
-                    rc?.isValueSuccess == true -> FfJobState.Completed(outputPath)
-                    rc?.isValueCancel == true -> FfJobState.Cancelled
-                    else -> FfJobState.Failed((finished.output ?: finished.failStackTrace ?: "No output").take(5000))
+                when {
+                    rc?.isValueSuccess == true -> {
+                        _state.value = FfJobState.Completed(outputPath)
+                        publish(JobResult.completed(jobId, outputPath, metadata))
+                    }
+
+                    rc?.isValueCancel == true -> _state.value = FfJobState.Cancelled
+
+                    else -> {
+                        val message = (finished.output ?: finished.failStackTrace ?: "No output").take(5000)
+                        _state.value = FfJobState.Failed(message)
+                        publish(JobResult.failed(jobId, message, metadata))
+                    }
                 }
             },
             { line: Log ->
@@ -109,13 +171,55 @@ class FFmpegRepository private constructor() {
                 }
             },
             { stat: Statistics ->
-                if (totalDurationSec != null && totalDurationSec > 0) {
-                    val p = (stat.time / totalDurationSec).toFloat().coerceIn(0f, 1f)
-                    _state.update { current -> if (current is FfJobState.Running) FfJobState.Running(p) else current }
+                val estimate = ProgressEstimator.estimate(
+                    ProgressEstimator.Sample(
+                        timeMs = stat.time,
+                        speed = stat.speed,
+                        elapsedMs = (System.currentTimeMillis() - jobStartedAtMs).coerceAtLeast(0L),
+                        totalDurationSec = totalDurationSec
+                    )
+                )
+                _state.update { current ->
+                    if (current is FfJobState.Running) {
+                        // Statistics time can wobble; never let the bar move backwards.
+                        lastProgress = maxOf(lastProgress, estimate.progress)
+                        current.copy(
+                            progress = lastProgress,
+                            etaSeconds = estimate.etaSeconds,
+                            indeterminate = estimate.indeterminate
+                        )
+                    } else {
+                        current
+                    }
                 }
             }
         )
         sessionId = session.sessionId
+    }
+
+    private fun startJob(
+        outputPath: String,
+        metadata: JobMetadata,
+        statisticsAvailable: Boolean,
+        stage: String
+    ): Long {
+        val jobId = nextJobId.getAndIncrement()
+        cancel()
+        _log.value = ""
+        _currentLabel.value = java.io.File(outputPath).name
+        jobStartedAtMs = System.currentTimeMillis()
+        lastProgress = 0f
+        _state.value = FfJobState.Running(
+            progress = 0f,
+            etaSeconds = null,
+            indeterminate = !statisticsAvailable,
+            stage = stage
+        )
+        return jobId
+    }
+
+    private fun publish(result: JobResult) {
+        scope.launch { _results.emit(result) }
     }
 
     fun cancel() {

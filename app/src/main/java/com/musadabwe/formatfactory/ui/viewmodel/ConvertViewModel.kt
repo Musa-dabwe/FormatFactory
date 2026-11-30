@@ -10,9 +10,7 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioFilterS
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
-import com.musadabwe.formatfactory.data.db.FormatFactoryDb
-import com.musadabwe.formatfactory.data.model.HistoryEntry
-import com.musadabwe.formatfactory.data.export.ExportHelper
+import com.musadabwe.formatfactory.data.export.JobMetadata
 import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
 import com.musadabwe.formatfactory.data.media.ProbeResult
@@ -94,18 +92,16 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
+            // UI only. Export + history are owned by the application-scoped
+            // JobCompletionCoordinator; collecting here must have no side effects.
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> export(job.outputPath).let { ok ->
-                        recordHistory(state = if (ok) "DONE" else "EXPORT FAILED", output = job.outputPath)
-                        _uiState.update { it.copy(jobState = FfJobState.Idle, message = if (ok) "DONE" else null) }
+                    is FfJobState.Completed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "DONE")
                     }
 
-                    is FfJobState.Failed -> {
-                        recordHistory("ERROR", output = null)
-                        _uiState.update {
-                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message}")
-                        }
+                    is FfJobState.Failed -> _uiState.update {
+                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
                     }
 
                     is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
@@ -306,7 +302,16 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 audioSampleRate = state.sampleRate
             )
         }
-        repository.execute(request, totalDurationSec = mediaDurationSec(uri))
+        repository.execute(
+            request,
+            metadata = JobMetadata(
+                inputName = state.inputName ?: "UNKNOWN",
+                outputExtension = ext,
+                category = if (state.mode == ConvertMode.AUDIO) ExportCategory.AUDIO else ExportCategory.VIDEO
+            ),
+            totalDurationSec = mediaDurationSec(uri),
+            stage = "CONVERTING"
+        )
         return null
     }
 
@@ -445,45 +450,6 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             }
         } catch (_: Exception) {
             null
-        }
-    }
-
-    private suspend fun recordHistory(state: String, output: String?) {
-        try {
-            val current = _uiState.value
-            FormatFactoryDb.historyDao().insert(
-                HistoryEntry(
-                    timestamp = System.currentTimeMillis(),
-                    inputPath = current.inputName ?: "UNKNOWN",
-                    outputPath = output?.substringAfterLast('/') ?: current.inputName ?: "",
-                    status = state,
-                    durationMs = 0L
-                )
-            )
-        } catch (_: Exception) {
-            // history must never break a conversion
-        }
-    }
-
-    private suspend fun export(sourcePath: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val app = getApplication<Application>()
-            val state = _uiState.value
-            val source = File(sourcePath)
-            val display = state.inputName?.substringBeforeLast(".") ?: "formatfactory"
-            val name = "${display}_${System.currentTimeMillis()}.${state.outputFormat.lowercase()}"
-            val category = when (state.mode) {
-                ConvertMode.AUDIO -> ExportCategory.AUDIO
-                ConvertMode.VIDEO -> ExportCategory.VIDEO
-            }
-            ExportHelper.exportToMediaStore(
-                app = app,
-                source = source,
-                displayName = name,
-                category = category
-            )
-        } catch (_: Exception) {
-            false
         }
     }
 }
