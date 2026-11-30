@@ -78,7 +78,8 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                                 fallback.command,
                                 fallback.outputPath,
                                 fallback.metadata,
-                                fallback.totalDurationSec
+                                fallback.totalDurationSec,
+                                stage = "MERGING"
                             )
                         } else {
                             _uiState.update {
@@ -235,7 +236,7 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val total = s.items.sumOf { it.durationSec }
                 _uiState.update { it.copy(activePath = activePath) }
-                repository.execute(command, outputFile.absolutePath, metadata, total)
+                repository.execute(command, outputFile.absolutePath, metadata, total, stage = "MERGING")
             }
 
             MergeMode.ADD_AUDIO -> {
@@ -258,7 +259,7 @@ class MergeViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val total = maxOf(videoItem.durationSec, audioItem.durationSec)
                 _uiState.update { it.copy(activePath = if (s.mix) "MIX" else "REPLACE") }
-                repository.execute(command, outputFile.absolutePath, metadata, total)
+                repository.execute(command, outputFile.absolutePath, metadata, total, stage = "MERGING")
             }
         }
         return null

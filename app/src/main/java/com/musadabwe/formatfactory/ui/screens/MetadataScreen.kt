@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.ui.components.FfCard
+import com.musadabwe.formatfactory.ui.components.FfJobProgress
 import com.musadabwe.formatfactory.ui.components.FfPrimaryButton
 import com.musadabwe.formatfactory.ui.components.FfScreenTitle
 import com.musadabwe.formatfactory.ui.components.FfSecondaryButton
@@ -156,6 +157,11 @@ fun MetadataScreen(viewModel: MetadataViewModel = viewModel()) {
                 fontSize = 12.sp,
                 color = if (message.startsWith("ERROR")) FfError else FfTextSecondary
             )
+        }
+
+        (uiState.jobState as? FfJobState.Running)?.let { running ->
+            FfJobProgress(running)
+            Spacer(Modifier.height(12.dp))
         }
 
         Spacer(Modifier.height(24.dp))

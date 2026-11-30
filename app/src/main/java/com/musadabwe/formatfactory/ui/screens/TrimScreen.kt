@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.Timecode
+import com.musadabwe.formatfactory.ui.components.FfJobProgress
 import com.musadabwe.formatfactory.ui.components.FfPrimaryButton
 import com.musadabwe.formatfactory.ui.components.FfScreenTitle
 import com.musadabwe.formatfactory.ui.components.FfSecondaryButton
@@ -128,9 +129,9 @@ fun TrimScreen(viewModel: TrimViewModel = viewModel()) {
             onSelect = { viewModel.setPrecise(it == 1) }
         )
 
-        if (uiState.jobState is FfJobState.Running) {
+        (uiState.jobState as? FfJobState.Running)?.let { running ->
             Spacer(Modifier.height(12.dp))
-            Text("TRIMMING...", fontSize = 12.sp, color = FfTextPrimary)
+            FfJobProgress(running)
         }
         uiState.message?.let { message ->
             Spacer(Modifier.height(12.dp))

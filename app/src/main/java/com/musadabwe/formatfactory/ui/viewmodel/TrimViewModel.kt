@@ -135,7 +135,8 @@ class TrimViewModel(application: Application) : AndroidViewModel(application) {
                 category = if (AudioExtensions.contains(ext.lowercase())) ExportCategory.AUDIO else ExportCategory.VIDEO,
                 nameSuffix = "cut"
             ),
-            totalDurationSec = clipSec
+            totalDurationSec = clipSec,
+            stage = "TRIMMING"
         )
         return null
     }

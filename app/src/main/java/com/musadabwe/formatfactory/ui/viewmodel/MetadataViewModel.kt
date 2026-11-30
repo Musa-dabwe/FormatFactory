@@ -9,6 +9,7 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.media.ExportCategory
+import com.musadabwe.formatfactory.data.media.MediaDuration
 import com.musadabwe.formatfactory.data.media.ProbeResult
 import com.musadabwe.formatfactory.data.media.StreamProbe
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +160,9 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
                 outputExtension = ext,
                 category = if (isAudioExt(ext)) ExportCategory.AUDIO else ExportCategory.VIDEO,
                 nameSuffix = "tagged"
-            )
+            ),
+            totalDurationSec = state.inputUri?.let { MediaDuration.ofUri(app, it) },
+            stage = "SAVING METADATA"
         )
         return null
     }

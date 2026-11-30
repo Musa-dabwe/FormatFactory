@@ -163,7 +163,8 @@ class WatermarkViewModel(application: Application) : AndroidViewModel(applicatio
                 category = ExportCategory.VIDEO,
                 nameSuffix = "watermark"
             ),
-            MediaDuration.ofUri(app, state.inputUri)
+            MediaDuration.ofUri(app, state.inputUri),
+            stage = "APPLYING WATERMARK"
         )
         return null
     }

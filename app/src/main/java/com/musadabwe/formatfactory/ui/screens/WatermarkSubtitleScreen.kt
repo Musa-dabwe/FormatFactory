@@ -30,6 +30,7 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.WatermarkCol
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.WatermarkPosition
 import com.musadabwe.formatfactory.ui.components.FfCard
 import com.musadabwe.formatfactory.ui.components.FfDropdownRow
+import com.musadabwe.formatfactory.ui.components.FfJobProgress
 import com.musadabwe.formatfactory.ui.components.FfPrimaryButton
 import com.musadabwe.formatfactory.ui.components.FfScreenTitle
 import com.musadabwe.formatfactory.ui.components.FfSecondaryButton
@@ -229,6 +230,12 @@ fun WatermarkSubtitleScreen(
                 fontSize = 12.sp,
                 color = if (it.startsWith("ERROR")) FfError else FfTextSecondary
             )
+        }
+
+        val runningJob = (sub.jobState as? FfJobState.Running) ?: (wm.jobState as? FfJobState.Running)
+        runningJob?.let {
+            FfJobProgress(it)
+            Spacer(Modifier.height(12.dp))
         }
 
         Spacer(Modifier.height(24.dp))

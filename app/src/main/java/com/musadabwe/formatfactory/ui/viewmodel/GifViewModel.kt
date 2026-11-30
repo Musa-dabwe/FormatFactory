@@ -144,7 +144,8 @@ class GifViewModel(application: Application) : AndroidViewModel(application) {
                 outputExtension = "gif",
                 category = ExportCategory.IMAGE
             ),
-            durationSec
+            durationSec,
+            stage = "CREATING GIF"
         )
         return null
     }

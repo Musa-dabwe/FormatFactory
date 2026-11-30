@@ -153,7 +153,13 @@ class SubtitleViewModel(application: Application) : AndroidViewModel(application
             nameSuffix = if (isSrt) "extracted" else "subtitle",
             target = if (isSrt) ExportTarget.APP_FILES else ExportTarget.MEDIA_STORE
         )
-        repository.execute(command, outputFile.absolutePath, metadata, MediaDuration.ofUri(app, state.inputUri))
+        repository.execute(
+            command,
+            outputFile.absolutePath,
+            metadata,
+            MediaDuration.ofUri(app, state.inputUri),
+            stage = "APPLYING SUBTITLES"
+        )
         return null
     }
 

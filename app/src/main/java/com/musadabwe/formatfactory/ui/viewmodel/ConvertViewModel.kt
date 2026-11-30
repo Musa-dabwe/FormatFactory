@@ -309,7 +309,8 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 outputExtension = ext,
                 category = if (state.mode == ConvertMode.AUDIO) ExportCategory.AUDIO else ExportCategory.VIDEO
             ),
-            totalDurationSec = mediaDurationSec(uri)
+            totalDurationSec = mediaDurationSec(uri),
+            stage = "CONVERTING"
         )
         return null
     }
