@@ -156,6 +156,9 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 rotationDegrees = 0,
                 isPortrait = false,
                 sourceSize = null,
+                // No geometry yet: presets derived from the old source must not
+                // survive a new pick, or a failed probe would send no scale.
+                resolution = Resolution.SOURCE,
                 jobState = if (wasPreparing) FfJobState.Idle else it.jobState
             )
         }
@@ -237,7 +240,11 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setResolution(resolution: Resolution) {
-        _uiState.update { it.copy(resolution = resolution) }
+        _uiState.update { state ->
+            val usable = resolution == Resolution.SOURCE ||
+                resolution.targetSize(state.sourceSize) != null
+            state.copy(resolution = if (usable) resolution else Resolution.SOURCE)
+        }
     }
 
     fun setCrf(crf: Int) {
@@ -390,8 +397,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                     bitrateKbps = if (useBitrate) state.bitrateKbps else null,
                     twoPass = state.twoPass,
                     hardwareAccel = state.hardwareAccel,
-                    passLogDir = cacheDir.absolutePath,
-                    rotationDegrees = state.rotationDegrees
+                    passLogDir = cacheDir.absolutePath
                 )
             }
 
@@ -589,9 +595,11 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
 
     private fun mapSourceResolution(source: DisplaySize?): Resolution {
         if (source == null) return Resolution.SOURCE
-        return Resolution.entries
-            .firstOrNull { preset -> preset.shortSide?.let { it <= source.shortSide } == true }
-            ?: Resolution.SOURCE
+        val best = ResolutionMath.bestShortSide(
+            source,
+            Resolution.entries.mapNotNull { it.shortSide }
+        ) ?: return Resolution.SOURCE
+        return Resolution.entries.firstOrNull { it.shortSide == best } ?: Resolution.SOURCE
     }
 
     /**

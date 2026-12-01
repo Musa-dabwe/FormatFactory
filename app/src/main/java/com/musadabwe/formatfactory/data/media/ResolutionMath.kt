@@ -19,13 +19,13 @@ data class DisplaySize(val width: Int, val height: Int) {
 object ResolutionMath {
 
     fun displayedSize(width: Long, height: Long, rotationDegrees: Int): DisplaySize {
-        val w = width.coerceAtLeast(0L)
-        val h = height.coerceAtLeast(0L)
+        val w = width.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        val h = height.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
         val rot = ((rotationDegrees % 360) + 360) % 360
         return if (rot == 90 || rot == 270) {
-            DisplaySize(h.toInt(), w.toInt())
+            DisplaySize(h, w)
         } else {
-            DisplaySize(w.toInt(), h.toInt())
+            DisplaySize(w, h)
         }
     }
 
@@ -45,7 +45,20 @@ object ResolutionMath {
         val aspect = source.longSide.toDouble() / source.shortSide.toDouble()
         val long = even((shortSide * aspect).toInt())
         val short = even(shortSide)
-        return if (source.isPortrait) DisplaySize(short, long) else DisplaySize(long, short)
+        // Never exceed the source: rounding the derived long side up can add a
+        // pixel, which would technically upscale the picture.
+        val maxLong = source.longSide - (source.longSide % 2)
+        val clampedLong = long.coerceAtMost(maxLong).coerceAtLeast(short)
+        return if (source.isPortrait) DisplaySize(short, clampedLong) else DisplaySize(clampedLong, short)
+    }
+
+    /**
+     * Largest candidate short side that fits [source] without upscaling.
+     * Independent of enum ordering, so presets can be added safely.
+     */
+    fun bestShortSide(source: DisplaySize, candidates: Collection<Int>): Int? {
+        if (source.width <= 0 || source.height <= 0) return null
+        return candidates.filter { it in 1..source.shortSide }.maxOrNull()
     }
 
     fun aspectLabel(source: DisplaySize): String {

@@ -148,6 +148,56 @@ class ResolutionMathTest {
     }
 
     @Test
+    fun scaledSize_roundingUpDoesNotExceedSource() {
+        // 1071x480 at 480 would round the long side up to 1072.
+        val out = ResolutionMath.scaledSize(size(1071, 480), 480)
+        assertEquals(size(1070, 480), out)
+        assertTrue(out!!.longSide <= 1071)
+    }
+
+    @Test
+    fun scaledSize_rotatedSource_usesDisplayedOrientation() {
+        val displayed = ResolutionMath.displayedSize(1920, 1080, 90)
+        assertEquals(size(1080, 1920), displayed)
+        assertEquals(size(1080, 1920), ResolutionMath.scaledSize(displayed, 1080))
+        assertEquals(size(720, 1280), ResolutionMath.scaledSize(displayed, 720))
+    }
+
+    @Test
+    fun displayedSize_hugeValue_clampsInsteadOfWrapping() {
+        val out = ResolutionMath.displayedSize(5_000_000_000L, 1080, 0)
+        assertEquals(Int.MAX_VALUE, out.width)
+        assertEquals(1080, out.height)
+    }
+
+    // --- auto-select -------------------------------------------------------
+
+    @Test
+    fun bestShortSide_picksLargestFittingPreset() {
+        val presets = listOf(1080, 720, 480, 360)
+        assertEquals(1080, ResolutionMath.bestShortSide(size(2408, 1080), presets))
+        assertEquals(720, ResolutionMath.bestShortSide(size(1280, 720), presets))
+        assertEquals(480, ResolutionMath.bestShortSide(size(854, 480), presets))
+        assertEquals(360, ResolutionMath.bestShortSide(size(640, 360), presets))
+    }
+
+    @Test
+    fun bestShortSide_smallerThanEveryPreset_isNull() {
+        assertNull(ResolutionMath.bestShortSide(size(320, 180), listOf(1080, 720, 480, 360)))
+    }
+
+    @Test
+    fun bestShortSide_ignoresOrder() {
+        val presets = listOf(360, 1080, 480, 720)
+        assertEquals(1080, ResolutionMath.bestShortSide(size(1920, 1080), presets))
+    }
+
+    @Test
+    fun bestShortSide_degenerateSource_isNull() {
+        assertNull(ResolutionMath.bestShortSide(size(0, 0), listOf(1080)))
+    }
+
+    @Test
     fun scaledSize_zeroOrNegative_isNull() {
         assertNull(ResolutionMath.scaledSize(size(0, 0), 480))
         assertNull(ResolutionMath.scaledSize(size(-1920, 1080), 480))
