@@ -100,21 +100,39 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     // second CONVERT NOW press must never launch another copy.
     private var conversionJob: Job? = null
 
+    // Cache files owned by the conversion in flight. They are deleted when the
+    // job reaches a terminal state, so a multi-GB staged input cannot stay in
+    // the cache after the conversion finishes, fails or is cancelled.
+    @Volatile private var activeInputFile: File? = null
+    @Volatile private var activeOutputFile: File? = null
+
     init {
         viewModelScope.launch {
-            // UI only. Export + history are owned by the application-scoped
-            // JobCompletionCoordinator; collecting here must have no side effects.
+            // Export + history are owned by the application-scoped
+            // JobCompletionCoordinator. The only side effect here is deleting
+            // this screen's own cache files once the job is over.
             repository.state.collect { job ->
                 when (job) {
-                    is FfJobState.Completed -> _uiState.update {
-                        it.copy(jobState = FfJobState.Idle, message = "DONE")
+                    is FfJobState.Completed -> {
+                        _uiState.update {
+                            it.copy(jobState = FfJobState.Idle, message = "DONE")
+                        }
+                        // The coordinator still needs the output for export.
+                        cleanupActiveCacheFiles(keepOutput = true)
                     }
 
-                    is FfJobState.Failed -> _uiState.update {
-                        it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                    is FfJobState.Failed -> {
+                        _uiState.update {
+                            it.copy(jobState = FfJobState.Idle, message = "ERROR: ${job.message.take(120)}")
+                        }
+                        cleanupActiveCacheFiles(keepOutput = false)
                     }
 
-                    is FfJobState.Cancelled -> _uiState.update { it.copy(jobState = FfJobState.Idle) }
+                    is FfJobState.Cancelled -> {
+                        _uiState.update { it.copy(jobState = FfJobState.Idle) }
+                        cleanupActiveCacheFiles(keepOutput = false)
+                    }
+
                     else -> _uiState.update { it.copy(jobState = job) }
                 }
             }
@@ -373,6 +391,8 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 audioSampleRate = state.sampleRate
             )
         }
+        activeInputFile = inputFile
+        activeOutputFile = outputFile
         repository.execute(
             request,
             metadata = JobMetadata(
@@ -422,6 +442,20 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
 
     private fun reportPreparing(bytesCopied: Long, totalBytes: Long?) {
         _uiState.update { it.copy(jobState = FfJobState.Preparing(bytesCopied, totalBytes)) }
+    }
+
+    /**
+     * Deletes this conversion's staged input once the job is over, and its
+     * output too unless a successful export still needs it. Prevents a large
+     * input copy from occupying the cache indefinitely.
+     */
+    private fun cleanupActiveCacheFiles(keepOutput: Boolean) {
+        activeInputFile?.delete()
+        activeInputFile = null
+        if (!keepOutput) {
+            activeOutputFile?.delete()
+        }
+        activeOutputFile = null
     }
 
     private fun audioCodecFor(format: String): AudioCodec? = when (format.uppercase()) {
