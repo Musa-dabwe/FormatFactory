@@ -1,3 +1,14 @@
+FORMAT FACTORY BUILD MANIFEST — CODEC LABEL FIX
+===============================================
+Build:        debug (assembleDebug), branch fix/aspect-ratio
+Commit:       41154ff (base d424e0f / origin/master)
+Date:         2026-12-01
+Artifact:     format-factory-aspect-ratio-41154ff.apk
+Bytes:        81770832
+MD5:          4a74fdc252bf45ec9298b37debe8a3c1
+Tests:        142/142 GREEN
+Install:      streamed via adb install -r to emulator-5554
+Note:         codec row now shows the detected encoder (libopenh264 on this device)
 FORMAT FACTORY BUILD MANIFEST — ASPECT RATIO + LARGE FILE + ENCODE DEFAULTS
 =====================================================================
 Build:        debug (assembleDebug), branch fix/aspect-ratio
