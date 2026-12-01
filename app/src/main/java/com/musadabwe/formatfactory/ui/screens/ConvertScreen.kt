@@ -222,23 +222,6 @@ fun ConvertScreen(
             CodecDropdown(viewModel, uiState)
             Spacer(Modifier.height(10.dp))
             ResolutionDropdown(viewModel, uiState)
-            FfSlider(
-                label = "CRF Quality",
-                value = uiState.crf / 51f,
-                valueText = uiState.crf.toString(),
-                onValueChange = { viewModel.setCrf((it * 51).toInt()) }
-            )
-            FfSlider(
-                label = "Bitrate (kbps)",
-                value = ((uiState.bitrateKbps - 0) / 20_000f).coerceIn(0f, 1f),
-                valueText = uiState.bitrateKbps.toString(),
-                onValueChange = { viewModel.setBitrate((it * 20_000).toInt()) }
-            )
-            FfToggle(
-                label = "Two-Pass Encoding",
-                checked = uiState.twoPass,
-                onCheckedChange = viewModel::setTwoPass
-            )
             FfToggle(
                 label = "Hardware Acceleration",
                 checked = uiState.hardwareAccel,

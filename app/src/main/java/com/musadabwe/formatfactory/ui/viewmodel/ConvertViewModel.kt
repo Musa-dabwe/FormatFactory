@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.musadabwe.formatfactory.data.ffmpeg.EncodeDefaults
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioFilterSet
@@ -72,9 +73,7 @@ data class ConvertUiState(
     val outputFormat: String = "MP4",
     val videoCodec: VideoCodec = VideoCodec.H264,
     val resolution: Resolution = Resolution.SOURCE,
-    val crf: Int = 23,
-    val bitrateKbps: Int = 2000,
-    val twoPass: Boolean = false,
+    val crf: Int = EncodeDefaults.CRF,
     val hardwareAccel: Boolean = true,
     val sampleRate: Int = 44100,
     val audioFilters: AudioFilterSet = AudioFilterSet(),
@@ -186,7 +185,6 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                         sourceSize = sourceSize,
                         videoCodec = mapSourceCodec(probe.video?.codec),
                         resolution = mapSourceResolution(sourceSize),
-                        bitrateKbps = mapSourceBitrate(probe.bitrate),
                         sampleRate = probe.audio?.sampleRate?.toInt() ?: 44100,
                         outputFormat = mapSourceFormat(probe.format, state.outputFormat)
                     )
@@ -208,12 +206,10 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 jobState = if (wasPreparing) FfJobState.Idle else it.jobState,
                 videoCodec = VideoCodec.H264,
                 resolution = Resolution.SOURCE,
-                crf = 23,
-                bitrateKbps = 2000,
+                crf = EncodeDefaults.CRF,
                 sampleRate = 44100,
                 outputFormat = "MP4",
                 mode = ConvertMode.VIDEO,
-                twoPass = false,
                 hardwareAccel = true,
                 audioFilters = AudioFilterSet(),
                 rotationDegrees = 0,
@@ -245,18 +241,6 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 resolution.targetSize(state.sourceSize) != null
             state.copy(resolution = if (usable) resolution else Resolution.SOURCE)
         }
-    }
-
-    fun setCrf(crf: Int) {
-        _uiState.update { it.copy(crf = crf.coerceIn(0, 51)) }
-    }
-
-    fun setBitrate(bitrateKbps: Int) {
-        _uiState.update { it.copy(bitrateKbps = bitrateKbps.coerceIn(0, 20_000)) }
-    }
-
-    fun setTwoPass(enabled: Boolean) {
-        _uiState.update { it.copy(twoPass = enabled) }
     }
 
     fun setHardwareAccel(enabled: Boolean) {
@@ -379,10 +363,18 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                     videoCodec == VideoCodec.H265 ||
                     videoCodec == VideoCodec.AV1 ||
                     videoCodec == VideoCodec.VP9
-                val useCrf = isCodecReEncodable && !isHardwareEncoder
-                val useBitrate = state.bitrateKbps > 0 && (!useCrf || isHardwareEncoder)
+                val encoderName = encoderOverride ?: videoCodec.ffmpegName
+                // CRF is only passed to encoders that honour it; the
+                // libopenh264/libkvazaar/hardware fallbacks get a
+                // resolution-derived bitrate instead of their own default.
+                val useCrf = isCodecReEncodable && EncodeDefaults.encoderSupportsCrf(encoderName)
+                val useBitrate = !useCrf && (isCodecReEncodable || isHardwareEncoder)
+                val outputShortSide = state.resolution.targetSize(state.sourceSize)?.shortSide
+                    ?: state.sourceSize?.shortSide
+                    ?: 720
+                val targetBitrate = if (useBitrate) EncodeDefaults.bitrateKbps(outputShortSide) else null
                 val audioCodec = audioCodecFor(state.outputFormat)
-                android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) state.crf else null} bitrate=${if (useBitrate) state.bitrateKbps else null} twoPass=${state.twoPass} audioCodec=${audioCodec?.name} rotation=${state.rotationDegrees} portrait=${state.isPortrait}")
+                android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) EncodeDefaults.CRF else null} bitrate=$targetBitrate twoPass=false audioCodec=${audioCodec?.name} rotation=${state.rotationDegrees} portrait=${state.isPortrait}")
                 val scaleStr = state.resolution.targetSize(state.sourceSize)
                     ?.let { "${it.width}:${it.height}" }
                 logAspect(state, scaleStr)
@@ -393,9 +385,9 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                     videoEncoderOverride = encoderOverride,
                     audioCodec = audioCodec,
                     scale = scaleStr,
-                    crf = if (useCrf) state.crf else null,
-                    bitrateKbps = if (useBitrate) state.bitrateKbps else null,
-                    twoPass = state.twoPass,
+                    crf = if (useCrf) EncodeDefaults.CRF else null,
+                    bitrateKbps = targetBitrate,
+                    twoPass = false,
                     hardwareAccel = state.hardwareAccel,
                     passLogDir = cacheDir.absolutePath
                 )
@@ -616,16 +608,6 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             "source=$sourceLabel rot=${state.rotationDegrees} portrait=${source?.isPortrait ?: false} " +
                 "aspect=$aspect preset=${state.resolution.name} scale=${scaleStr ?: "none"}"
         )
-    }
-
-    private fun mapSourceBitrate(bitrateStr: String?): Int {
-        if (bitrateStr == null) return 2000
-        return try {
-            val bps = bitrateStr.toLong()
-            (bps / 1000).toInt().coerceIn(100, 20_000)
-        } catch (_: Exception) {
-            2000
-        }
     }
 
     private fun mapSourceFormat(format: String?, currentFormat: String): String {
