@@ -11,9 +11,11 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
 import com.musadabwe.formatfactory.data.export.JobMetadata
+import com.musadabwe.formatfactory.data.media.DisplaySize
 import com.musadabwe.formatfactory.data.media.ExportCategory
 import com.musadabwe.formatfactory.data.media.MediaDuration
 import com.musadabwe.formatfactory.data.media.ProbeResult
+import com.musadabwe.formatfactory.data.media.ResolutionMath
 import com.musadabwe.formatfactory.data.media.StreamProbe
 import com.arthenica.ffmpegkit.FFmpegKit
 import kotlinx.coroutines.CancellationException
@@ -31,28 +33,24 @@ import kotlin.coroutines.coroutineContext
 
 enum class ConvertMode { VIDEO, AUDIO }
 
-enum class Resolution(val display: String, private val landscapeScale: String?) {
-    SOURCE("SOURCE", null),
-    RES_1080("1080P (1920X1080)", "1920:1080"),
-    RES_720("720P (1280X720)", "1280:720"),
-    RES_480("480P (854X480)", "854:480"),
-    RES_360("360P (640X360)", "640:360");
+enum class Resolution(val shortSide: Int?) {
+    SOURCE(null),
+    RES_1080(1080),
+    RES_720(720),
+    RES_480(480),
+    RES_360(360);
 
-    val scale: String? get() = landscapeScale
-
-    fun displayForPortrait(): String {
-        if (landscapeScale == null) return display
-        val parts = landscapeScale.split(":")
-        if (parts.size != 2) return display
-        val maxDim = parts[0].toIntOrNull() ?: return display
-        return "P ${maxDim}P (${parts[1]}X${parts[0]})"
+    /** Output dimensions for [source], or null when the preset is unusable. */
+    fun targetSize(source: DisplaySize?): DisplaySize? {
+        val short = shortSide ?: return null
+        if (source == null) return null
+        return ResolutionMath.scaledSize(source, short)
     }
 
-    fun scaleForPortrait(): String? {
-        if (landscapeScale == null) return null
-        val parts = landscapeScale.split(":")
-        if (parts.size != 2) return landscapeScale
-        return "${parts[1]}:${parts[0]}"
+    fun label(source: DisplaySize?): String {
+        val short = shortSide ?: return "SOURCE"
+        val size = targetSize(source) ?: return "${short}P"
+        return "${short}P (${size.width}X${size.height})"
     }
 }
 
@@ -85,6 +83,7 @@ data class ConvertUiState(
     val probeResult: ProbeResult? = null,
     val rotationDegrees: Int = 0,
     val isPortrait: Boolean = false,
+    val sourceSize: DisplaySize? = null,
     val availableVideoCodecs: List<VideoCodec> = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1, VideoCodec.COPY),
     val codecEncoderMap: Map<VideoCodec, String> = emptyMap()
 )
@@ -154,6 +153,9 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 inputDurationSec = null,
                 message = null,
                 probeResult = null,
+                rotationDegrees = 0,
+                isPortrait = false,
+                sourceSize = null,
                 jobState = if (wasPreparing) FfJobState.Idle else it.jobState
             )
         }
@@ -165,15 +167,22 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             val probe = withContext(Dispatchers.IO) { probeCached(uri) }
             if (probe != null) {
                 val rot = probe.video?.rotationDegrees ?: 0
+                val video = probe.video
+                val sourceSize = if (video?.width != null && video.height != null) {
+                    ResolutionMath.displayedSize(video.width, video.height, rot)
+                } else {
+                    null
+                }
                 _uiState.update { state ->
                     if (state.inputUri != uri) return@update state
                     state.copy(
                         probeResult = probe,
                         inputDurationSec = state.inputDurationSec ?: probe.durationSec,
                         rotationDegrees = rot,
-                        isPortrait = probe.isPortrait,
+                        isPortrait = sourceSize?.isPortrait ?: false,
+                        sourceSize = sourceSize,
                         videoCodec = mapSourceCodec(probe.video?.codec),
-                        resolution = mapSourceResolution(probe.video?.width, probe.video?.height),
+                        resolution = mapSourceResolution(sourceSize),
                         bitrateKbps = mapSourceBitrate(probe.bitrate),
                         sampleRate = probe.audio?.sampleRate?.toInt() ?: 44100,
                         outputFormat = mapSourceFormat(probe.format, state.outputFormat)
@@ -205,7 +214,8 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 hardwareAccel = true,
                 audioFilters = AudioFilterSet(),
                 rotationDegrees = 0,
-                isPortrait = false
+                isPortrait = false,
+                sourceSize = null
             )
         }
     }
@@ -366,7 +376,9 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 val useBitrate = state.bitrateKbps > 0 && (!useCrf || isHardwareEncoder)
                 val audioCodec = audioCodecFor(state.outputFormat)
                 android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) state.crf else null} bitrate=${if (useBitrate) state.bitrateKbps else null} twoPass=${state.twoPass} audioCodec=${audioCodec?.name} rotation=${state.rotationDegrees} portrait=${state.isPortrait}")
-                val scaleStr = if (state.isPortrait) state.resolution.scaleForPortrait() else state.resolution.scale
+                val scaleStr = state.resolution.targetSize(state.sourceSize)
+                    ?.let { "${it.width}:${it.height}" }
+                logAspect(state, scaleStr)
                 FFmpegCommandBuilder.Request(
                     inputPath = inputFile.absolutePath,
                     outputPath = outputFile.absolutePath,
@@ -575,16 +587,27 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         return available.firstOrNull { it != VideoCodec.COPY } ?: VideoCodec.COPY
     }
 
-    private fun mapSourceResolution(width: Long?, height: Long?): Resolution {
-        if (width == null || height == null) return Resolution.SOURCE
-        val h = maxOf(width, height)
-        return when {
-            h >= 1080 -> Resolution.RES_1080
-            h >= 720 -> Resolution.RES_720
-            h >= 480 -> Resolution.RES_480
-            h >= 360 -> Resolution.RES_360
-            else -> Resolution.SOURCE
-        }
+    private fun mapSourceResolution(source: DisplaySize?): Resolution {
+        if (source == null) return Resolution.SOURCE
+        return Resolution.entries
+            .firstOrNull { preset -> preset.shortSide?.let { it <= source.shortSide } == true }
+            ?: Resolution.SOURCE
+    }
+
+    /**
+     * One line per conversion describing the source geometry and the derived
+     * output size, so a stretched or upscaled output is diagnosable from logcat.
+     * Emitted before the request is built.
+     */
+    private fun logAspect(state: ConvertUiState, scaleStr: String?) {
+        val source = state.sourceSize
+        val sourceLabel = if (source == null) "unknown" else "${source.width}x${source.height}"
+        val aspect = if (source == null) "?" else ResolutionMath.aspectLabel(source)
+        android.util.Log.d(
+            "FFmpegAspect",
+            "source=$sourceLabel rot=${state.rotationDegrees} portrait=${source?.isPortrait ?: false} " +
+                "aspect=$aspect preset=${state.resolution.name} scale=${scaleStr ?: "none"}"
+        )
     }
 
     private fun mapSourceBitrate(bitrateStr: String?): Int {

@@ -347,35 +347,28 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
 @Composable
 private fun ResolutionDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) {
     var open by remember { mutableStateOf(false) }
-    val currentLabel = if (uiState.isPortrait && uiState.resolution != Resolution.SOURCE) {
-        uiState.resolution.displayForPortrait()
-    } else {
-        uiState.resolution.display
-    }
+    val source = uiState.sourceSize
     FfDropdownRow(
         label = "Resolution",
-        value = currentLabel,
+        value = uiState.resolution.label(source),
         onClick = { open = !open }
     )
     if (open) {
-        Resolution.entries.forEach { option ->
-            val optionLabel = if (uiState.isPortrait && option != Resolution.SOURCE) {
-                option.displayForPortrait()
-            } else {
-                option.display
+        Resolution.entries
+            .filter { it == Resolution.SOURCE || it.targetSize(source) != null }
+            .forEach { option ->
+                Text(
+                    text = option.label(source),
+                    fontSize = 13.sp,
+                    color = if (uiState.resolution == option) FfTextPrimary else FfTextSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setResolution(option); open = false }
+                        .background(FfElevated)
+                        .border(1.dp, FfBorder)
+                        .padding(vertical = 10.dp)
+                )
             }
-            Text(
-                text = optionLabel,
-                fontSize = 13.sp,
-                color = if (uiState.resolution == option) FfTextPrimary else FfTextSecondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { viewModel.setResolution(option); open = false }
-                    .background(FfElevated)
-                    .border(1.dp, FfBorder)
-                    .padding(vertical = 10.dp)
-            )
-        }
     }
 }
 
