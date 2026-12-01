@@ -1,3 +1,56 @@
+FORMAT FACTORY BUILD MANIFEST — ASPECT RATIO + LARGE FILE + ENCODE DEFAULTS
+=====================================================================
+Build:        debug (assembleDebug), branch fix/aspect-ratio
+Commit:       ed401a6 (base d424e0f / origin/master)
+Date:         2026-12-01
+Artifact:     format-factory-aspect-ratio-ed401a6.apk
+Bytes:        81770826
+MD5:          48cee94317c9ba2964a8ae9fa5abd0e2
+Tests:        142/142 GREEN (33 ResolutionMath + 3 EncodeDefaults new)
+Install:      streamed via adb install -r to emulator-5554
+Device check: 11.3 GB 2408x1080 source -> 1070x480 (2.23:1 preserved),
+              399 MB, audio+video OK, app cache emptied after job.
+FORMAT FACTORY BUILD MANIFEST — PROGRESS + ETA
+==============================================
+Build:        debug (assembleDebug), branch fix/progress-eta
+Commit:       42fd8c7 (base 383425c)
+Date:         2026-11-30
+Artifact:     FormatFactory-debug-progress-eta-42fd8c7.apk
+Bytes:        81627773
+MD5:          d52759f352bae175dde9ca1612a6b7c9
+Tests:        86/86 GREEN (9 new ProgressEstimatorTest)
+Install:      streamed via adb install -r to emulator-5554
+
+FORMAT FACTORY BUILD MANIFEST — EXPORT-FANOUT FIX
+==================================================
+Build:        debug (assembleDebug), branch fix/export-history-fanout
+Commit:       383425c (base e796061)
+Date:         2026-11-30
+Artifact:     FormatFactory-debug-exportfix-383425c.apk
+Bytes:        81627773
+MD5:          34a9104cc88d36370b2c5354c66d2ddf
+Tests:        77/77 GREEN (8 new ExportLogicTest)
+Install:      streamed via adb install -r to emulator-5554 (SM-E5260, Android 13)
+
+FORMAT FACTORY BUILD MANIFEST — LATEST BUILD
+==============================================
+Build:        debug (assembleDebug)
+Date:         2026-11-30
+Branch:       master
+Git hash:     e796061
+Working tree: CLEAN
+SDK:          Android SDK Platform 36 / Build-Tools 36.0.0, native aarch64 aapt2 override
+Host:         Termux aarch64, OpenJDK 21, Gradle 9.0.0, AGP 8.13.0
+
+ARTIFACT
+--------
+Filename:  FormatFactory-debug-2026-11-30-e796061.apk
+Bytes:     81627773
+MD5:       877bfd344003929804ee8a450935fb0e
+SHA256:    16cd1af63b4f0d0560a9e98d26c64c8a6cf9a32268f2d04a2bff5e4dfbbea75e
+Source:    app/build/outputs/apk/debug/app-debug.apk
+Install:   streamed via adb install -r to connected device (emulator-5554, SM-E5260, Android 13)
+
 FORMAT FACTORY BUILD MANIFEST
 ==============================
 Latest build: v0.3.2
