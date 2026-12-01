@@ -55,12 +55,17 @@ enum class Resolution(val shortSide: Int?) {
     }
 }
 
-val VideoCodec.display: String get() = when (this) {
-    VideoCodec.H264 -> "H.264 (LIBX264)"
-    VideoCodec.H265 -> "H.265 (LIBX265)"
-    VideoCodec.VP9 -> "VP9"
-    VideoCodec.AV1 -> "AV1 (LIBSVTAV1)"
-    VideoCodec.COPY -> "COPY"
+fun VideoCodec.display(encoderMap: Map<VideoCodec, String>): String {
+    val base = when (this) {
+        VideoCodec.H264 -> "H.264"
+        VideoCodec.H265 -> "H.265"
+        VideoCodec.VP9 -> "VP9"
+        VideoCodec.AV1 -> "AV1"
+        VideoCodec.COPY -> "COPY"
+    }
+    if (this == VideoCodec.COPY) return base
+    val encoder = encoderMap[this]?.uppercase() ?: return base
+    return "$base ($encoder)"
 }
 
 data class ConvertUiState(

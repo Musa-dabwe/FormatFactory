@@ -307,13 +307,13 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
     var open by remember { mutableStateOf(false) }
     FfDropdownRow(
         label = "Codec",
-        value = uiState.videoCodec.display,
+        value = uiState.videoCodec.display(uiState.codecEncoderMap),
         onClick = { open = !open }
     )
     if (open) {
         uiState.availableVideoCodecs.forEach { option ->
             Text(
-                text = option.display,
+                text = option.display(uiState.codecEncoderMap),
                 fontSize = 13.sp,
                 color = if (uiState.videoCodec == option) FfTextPrimary else FfTextSecondary,
                 modifier = Modifier
