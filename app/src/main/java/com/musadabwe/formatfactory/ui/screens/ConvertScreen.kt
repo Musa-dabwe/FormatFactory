@@ -29,12 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.musadabwe.formatfactory.data.ffmpeg.CopyProgress
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
+import com.musadabwe.formatfactory.data.ffmpeg.Timecode
 import com.musadabwe.formatfactory.ui.components.FfCard
 import com.musadabwe.formatfactory.ui.components.FfDropdownRow
 import com.musadabwe.formatfactory.ui.components.FfJobProgress
@@ -105,12 +108,30 @@ fun ConvertScreen(
                 .padding(16.dp),
         ) {
             if (uiState.inputName != null) {
-                Text(
-                    text = uiState.inputName!!.uppercase(),
-                    fontSize = 12.sp,
-                    color = FfTextPrimary,
+                Column(
                     modifier = Modifier.align(Alignment.Center).fillMaxWidth()
-                )
+                ) {
+                    Text(
+                        text = uiState.inputName!!.uppercase(),
+                        fontSize = 12.sp,
+                        color = FfTextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val readyParts = mutableListOf("READY")
+                    uiState.inputSizeBytes?.let { readyParts += CopyProgress.formatBytes(it) }
+                    (uiState.inputDurationSec ?: uiState.probeResult?.durationSec)?.let {
+                        readyParts += Timecode.formatClock(it)
+                    }
+                    Text(
+                        text = readyParts.joinToString(" · "),
+                        fontSize = 11.sp,
+                        letterSpacing = 1.sp,
+                        color = FfTextSecondary
+                    )
+                }
                 Text(
                     text = "CLEAR",
                     fontSize = 11.sp,
@@ -279,13 +300,16 @@ fun ConvertScreen(
                 color = if (message.startsWith("ERROR")) FfError else FfTextSecondary
             )
         }
-        (uiState.jobState as? FfJobState.Running)?.let { running ->
-            Spacer(Modifier.height(12.dp))
-            FfJobProgress(running)
+        when (val job = uiState.jobState) {
+            is FfJobState.Preparing, is FfJobState.Running -> {
+                Spacer(Modifier.height(12.dp))
+                FfJobProgress(job)
+            }
+            else -> {}
         }
 
         Spacer(Modifier.height(24.dp))
-        if (uiState.jobState is FfJobState.Running) {
+        if (FfJobState.isBusy(uiState.jobState)) {
             FfSecondaryButton(text = "Cancel") { viewModel.cancel() }
         } else {
             FfPrimaryButton(text = "Convert Now") { viewModel.convert() }

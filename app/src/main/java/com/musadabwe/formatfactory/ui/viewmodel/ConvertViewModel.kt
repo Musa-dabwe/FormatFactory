@@ -16,7 +16,10 @@ import com.musadabwe.formatfactory.data.media.MediaDuration
 import com.musadabwe.formatfactory.data.media.ProbeResult
 import com.musadabwe.formatfactory.data.media.StreamProbe
 import com.arthenica.ffmpegkit.FFmpegKit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.coroutineContext
 
 enum class ConvertMode { VIDEO, AUDIO }
 
@@ -63,6 +67,8 @@ val VideoCodec.display: String get() = when (this) {
 data class ConvertUiState(
     val inputUri: Uri? = null,
     val inputName: String? = null,
+    val inputSizeBytes: Long? = null,
+    val inputDurationSec: Double? = null,
     val outputDirUri: Uri? = null,
     val mode: ConvertMode = ConvertMode.VIDEO,
     val outputFormat: String = "MP4",
@@ -90,6 +96,10 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(ConvertUiState())
     val uiState: StateFlow<ConvertUiState> = _uiState.asStateFlow()
 
+    // The staging coroutine (cache copy + job start). While it is active a
+    // second CONVERT NOW press must never launch another copy.
+    private var conversionJob: Job? = null
+
     init {
         viewModelScope.launch {
             // UI only. Export + history are owned by the application-scoped
@@ -116,15 +126,32 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun pickFile(uri: Uri) {
-        val name = displayName(uri) ?: uri.lastPathSegment
-        _uiState.update { it.copy(inputUri = uri, inputName = name, message = null, probeResult = null) }
+        val wasPreparing = cancelPreparing()
+        val (name, size) = displayNameAndSize(uri)
+        _uiState.update {
+            it.copy(
+                inputUri = uri,
+                inputName = name ?: uri.lastPathSegment,
+                inputSizeBytes = size,
+                inputDurationSec = null,
+                message = null,
+                probeResult = null,
+                jobState = if (wasPreparing) FfJobState.Idle else it.jobState
+            )
+        }
         viewModelScope.launch {
+            // Surface size/duration promptly; the full probe below may take a
+            // while on large files and must not gate the ready indicator.
+            val duration = withContext(Dispatchers.IO) { MediaDuration.ofUri(getApplication(), uri) }
+            _uiState.update { if (it.inputUri == uri) it.copy(inputDurationSec = duration) else it }
             val probe = withContext(Dispatchers.IO) { probeCached(uri) }
             if (probe != null) {
                 val rot = probe.video?.rotationDegrees ?: 0
                 _uiState.update { state ->
+                    if (state.inputUri != uri) return@update state
                     state.copy(
                         probeResult = probe,
+                        inputDurationSec = state.inputDurationSec ?: probe.durationSec,
                         rotationDegrees = rot,
                         isPortrait = probe.isPortrait,
                         videoCodec = mapSourceCodec(probe.video?.codec),
@@ -139,12 +166,16 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearFile() {
+        val wasPreparing = cancelPreparing()
         _uiState.update {
             it.copy(
                 inputUri = null,
                 inputName = null,
+                inputSizeBytes = null,
+                inputDurationSec = null,
                 message = null,
                 probeResult = null,
+                jobState = if (wasPreparing) FfJobState.Idle else it.jobState,
                 videoCodec = VideoCodec.H264,
                 resolution = Resolution.SOURCE,
                 crf = 23,
@@ -235,27 +266,67 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update { it.copy(message = "SELECT A FILE FIRST") }
             return
         }
-        if (state.jobState is FfJobState.Running) return
-        viewModelScope.launch {
+        // Re-entry guard: while preparing OR running, further presses must not
+        // start another cache copy or job. The state is set synchronously so
+        // even back-to-back presses on the main thread are blocked.
+        if (!FfJobState.canStartConversion(state.jobState, conversionJob?.isActive == true)) return
+        _uiState.update {
+            it.copy(jobState = FfJobState.Preparing(0L, it.inputSizeBytes), message = null)
+        }
+        conversionJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runConversion(state, uri)
             }
             if (result != null) {
-                _uiState.update { it.copy(message = result) }
+                _uiState.update { it.copy(jobState = FfJobState.Idle, message = result) }
             }
         }
     }
 
-    fun cancel() = repository.cancel()
+    fun cancel() {
+        if (cancelPreparing()) {
+            _uiState.update { it.copy(jobState = FfJobState.Idle, message = "CANCELLED") }
+        }
+        repository.cancel()
+    }
 
-    private fun runConversion(state: ConvertUiState, uri: Uri): String? {
+    /**
+     * Cancels an in-flight staging copy only; its partial file is deleted by
+     * runConversion. A live FFmpeg session is owned by the repository and must
+     * be stopped through [cancel] so its output/export handling still runs.
+     */
+    private fun cancelPreparing(): Boolean {
+        val job = conversionJob ?: return false
+        if (!job.isActive) return false
+        if (_uiState.value.jobState !is FfJobState.Preparing) return false
+        job.cancel()
+        conversionJob = null
+        return true
+    }
+
+    private suspend fun runConversion(state: ConvertUiState, uri: Uri): String? {
         val app = getApplication<Application>()
         val cacheDir = app.cacheDir
         val stamp = System.currentTimeMillis()
         val inputFile = File(cacheDir, "in_$stamp.src")
-        app.contentResolver.openInputStream(uri)?.use { input ->
-            inputFile.outputStream().use { out -> input.copyTo(out) }
-        } ?: return "CANNOT READ SELECTED FILE"
+        try {
+            val copied = copyInput(uri, inputFile, state.inputSizeBytes)
+            if (!copied) {
+                inputFile.delete()
+                return "CANNOT READ SELECTED FILE"
+            }
+            // Cancelled between copy completion and job start: the file is not
+            // yet a live job's source, so the abandoned copy must be removed.
+            coroutineContext.ensureActive()
+        } catch (e: CancellationException) {
+            inputFile.delete()
+            throw e
+        } catch (e: Exception) {
+            // e.g. ENOSPC mid-copy: never leave a partial in_*.src behind.
+            inputFile.delete()
+            val detail = e.message?.take(80) ?: e.javaClass.simpleName
+            return "ERROR: COPY FAILED: $detail".uppercase()
+        }
 
         val ext = state.outputFormat.lowercase()
         val outputFile = File(cacheDir, "out_$stamp.$ext")
@@ -309,10 +380,48 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 outputExtension = ext,
                 category = if (state.mode == ConvertMode.AUDIO) ExportCategory.AUDIO else ExportCategory.VIDEO
             ),
-            totalDurationSec = mediaDurationSec(uri),
+            totalDurationSec = state.inputDurationSec ?: mediaDurationSec(uri),
             stage = "CONVERTING"
         )
         return null
+    }
+
+    /**
+     * Chunked, cancellable cache copy with live progress. Reports at most every
+     * [COPY_PROGRESS_INTERVAL_MS] so a multi-GB copy cannot flood recomposition.
+     * Returns false when the provider cannot open the stream; throws
+     * CancellationException on cancel and IOException on failure so the caller
+     * can delete the partial file.
+     */
+    private suspend fun copyInput(uri: Uri, target: File, totalBytes: Long?): Boolean {
+        val app = getApplication<Application>()
+        val input = app.contentResolver.openInputStream(uri) ?: return false
+        input.use { src ->
+            target.outputStream().use { out ->
+                val buffer = ByteArray(COPY_BUFFER_BYTES)
+                var copied = 0L
+                var lastReportAtMs = 0L
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val read = src.read(buffer)
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    copied += read
+                    val now = System.currentTimeMillis()
+                    if (now - lastReportAtMs >= COPY_PROGRESS_INTERVAL_MS) {
+                        lastReportAtMs = now
+                        reportPreparing(copied, totalBytes)
+                    }
+                }
+                out.flush()
+                reportPreparing(copied, totalBytes)
+            }
+        }
+        return true
+    }
+
+    private fun reportPreparing(bytesCopied: Long, totalBytes: Long?) {
+        _uiState.update { it.copy(jobState = FfJobState.Preparing(bytesCopied, totalBytes)) }
     }
 
     private fun audioCodecFor(format: String): AudioCodec? = when (format.uppercase()) {
@@ -374,18 +483,47 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     private fun defaultVideoCodecsWithMap(): Pair<List<VideoCodec>, Map<VideoCodec, String>> =
         listOf(VideoCodec.H264, VideoCodec.VP9, VideoCodec.AV1, VideoCodec.COPY) to emptyMap()
 
+    /**
+     * Probes through the provider's file descriptor so a multi-GB input is
+     * never copied into the cache just to read its header. Falls back to a
+     * cache copy only when the descriptor path cannot be probed.
+     */
     private fun probeCached(uri: Uri): ProbeResult? {
+        val viaDescriptor = probeViaDescriptor(uri)
+        android.util.Log.d(
+            "FFmpegProbe",
+            if (viaDescriptor == null) "fd probe unavailable, falling back to cache copy"
+            else "fd probe ok (no cache copy)"
+        )
+        if (viaDescriptor != null) return viaDescriptor
+        return probeViaCacheCopy(uri)
+    }
+
+    private fun probeViaDescriptor(uri: Uri): ProbeResult? {
         return try {
-            val app = getApplication<Application>()
-            val cached = File(app.cacheDir, "convert_probe_${System.currentTimeMillis()}.src")
+            getApplication<Application>().contentResolver
+                .openFileDescriptor(uri, "r")?.use { pfd ->
+                    StreamProbe.probe("/proc/self/fd/${pfd.fd}")
+                }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun probeViaCacheCopy(uri: Uri): ProbeResult? {
+        val app = getApplication<Application>()
+        val cached = File(app.cacheDir, "convert_probe_${System.currentTimeMillis()}.src")
+        return try {
             app.contentResolver.openInputStream(uri)?.use { input ->
                 cached.outputStream().use { out -> input.copyTo(out) }
             } ?: return null
-            val result = StreamProbe.probe(cached.absolutePath)
-            cached.delete()
-            result
+            StreamProbe.probe(cached.absolutePath)
         } catch (_: Exception) {
             null
+        } finally {
+            // Always remove the probe copy, including on failure/cancellation,
+            // so abandoned probe files cannot accumulate in the cache.
+            cached.delete()
         }
     }
 
@@ -441,15 +579,27 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun displayName(uri: Uri): String? {
+    private fun displayNameAndSize(uri: Uri): Pair<String?, Long?> {
         return try {
             getApplication<Application>().contentResolver.query(
-                uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE),
+                null, null, null
             )?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
+                if (cursor.moveToFirst()) {
+                    val size = if (cursor.isNull(1)) null else cursor.getLong(1)
+                    cursor.getString(0) to size
+                } else {
+                    null to null
+                }
+            } ?: (null to null)
         } catch (_: Exception) {
-            null
+            null to null
         }
+    }
+
+    companion object {
+        private const val COPY_BUFFER_BYTES = 256 * 1024
+        private const val COPY_PROGRESS_INTERVAL_MS = 100L
     }
 }
