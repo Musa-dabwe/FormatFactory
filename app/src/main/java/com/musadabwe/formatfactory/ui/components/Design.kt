@@ -193,23 +193,43 @@ fun FfDropdownRow(
     label: String,
     value: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    hint: String? = null
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(FfSurface)
-            .clickable(onClick = onClick)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .border(1.dp, FfBorder)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = label.uppercase(), fontSize = 12.sp, color = FfTextSecondary)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = value.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FfTextPrimary)
-            Spacer(Modifier.width(8.dp))
-            Text(text = "v", fontSize = 12.sp, color = FfTextSecondary)
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = value.uppercase(),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) FfTextPrimary else FfTextSecondary
+                )
+                if (enabled) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = "v", fontSize = 12.sp, color = FfTextSecondary)
+                }
+            }
+            hint?.let { text ->
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = text.uppercase(),
+                    fontSize = 10.sp,
+                    letterSpacing = 0.5.sp,
+                    color = FfTextSecondary
+                )
+            }
         }
     }
 }

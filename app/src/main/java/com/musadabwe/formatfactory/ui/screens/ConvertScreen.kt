@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.musadabwe.formatfactory.data.ffmpeg.ContainerPolicy
 import com.musadabwe.formatfactory.data.ffmpeg.CopyProgress
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
@@ -58,6 +59,7 @@ import com.musadabwe.formatfactory.ui.viewmodel.ConvertMode
 import com.musadabwe.formatfactory.ui.viewmodel.ConvertUiState
 import com.musadabwe.formatfactory.ui.viewmodel.ConvertViewModel
 import com.musadabwe.formatfactory.ui.viewmodel.Resolution
+import com.musadabwe.formatfactory.ui.viewmodel.autoLabel
 import com.musadabwe.formatfactory.ui.viewmodel.display
 
 private val VIDEO_FORMATS = listOf("MP4", "MKV", "AVI", "MOV", "WEBM")
@@ -305,24 +307,38 @@ fun ConvertScreen(
 @Composable
 private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) {
     var open by remember { mutableStateOf(false) }
+    val effective = uiState.effectiveVideoCodec
+    val value = if (uiState.videoCodecAuto) {
+        effective?.autoLabel(uiState.codecEncoderMap) ?: "AUTO (NONE)"
+    } else {
+        uiState.videoCodec.display(uiState.codecEncoderMap)
+    }
     FfDropdownRow(
         label = "Codec",
-        value = uiState.videoCodec.display(uiState.codecEncoderMap),
+        value = value,
         onClick = { open = !open }
     )
     if (open) {
-        uiState.availableVideoCodecs.forEach { option ->
-            Text(
+        // Only codecs this container can carry and this device can encode.
+        // COPY is always offered because it keeps the source stream as-is.
+        val available = uiState.availableVideoCodecs
+        val manualOptions = ContainerPolicy.allowedVideo(uiState.outputFormat)
+            .filter { it in available } + VideoCodec.COPY
+        DropdownOption(
+            text = effective?.autoLabel(uiState.codecEncoderMap) ?: "AUTO",
+            selected = uiState.videoCodecAuto
+        ) {
+            viewModel.setAutoCodec()
+            open = false
+        }
+        manualOptions.forEach { option ->
+            DropdownOption(
                 text = option.display(uiState.codecEncoderMap),
-                fontSize = 13.sp,
-                color = if (uiState.videoCodec == option) FfTextPrimary else FfTextSecondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { viewModel.setVideoCodec(option); open = false }
-                    .background(FfElevated)
-                    .border(1.dp, FfBorder)
-                    .padding(vertical = 10.dp)
-            )
+                selected = !uiState.videoCodecAuto && uiState.videoCodec == option
+            ) {
+                viewModel.setVideoCodec(option)
+                open = false
+            }
         }
     }
 }
@@ -331,28 +347,43 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
 private fun ResolutionDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) {
     var open by remember { mutableStateOf(false) }
     val source = uiState.sourceSize
+    // COPY keeps the source frames, so the row is informational only.
+    val locked = uiState.resolutionLocked
     FfDropdownRow(
         label = "Resolution",
-        value = uiState.resolution.label(source),
+        value = if (locked) "SOURCE" else uiState.resolution.label(source),
+        hint = if (locked) "COPY KEEPS ORIGINAL SIZE" else null,
+        enabled = !locked,
         onClick = { open = !open }
     )
-    if (open) {
+    if (open && !locked) {
         Resolution.entries
             .filter { it == Resolution.SOURCE || it.targetSize(source) != null }
             .forEach { option ->
-                Text(
+                DropdownOption(
                     text = option.label(source),
-                    fontSize = 13.sp,
-                    color = if (uiState.resolution == option) FfTextPrimary else FfTextSecondary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { viewModel.setResolution(option); open = false }
-                        .background(FfElevated)
-                        .border(1.dp, FfBorder)
-                        .padding(vertical = 10.dp)
-                )
+                    selected = uiState.resolution == option
+                ) {
+                    viewModel.setResolution(option)
+                    open = false
+                }
             }
     }
+}
+
+@Composable
+private fun DropdownOption(text: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        color = if (selected) FfTextPrimary else FfTextSecondary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .background(FfElevated)
+            .border(1.dp, FfBorder)
+            .padding(vertical = 10.dp)
+    )
 }
 
 @Composable
