@@ -104,6 +104,19 @@ object ContainerPolicy {
         return source in allowedVideo(container)
     }
 
+    /**
+     * Uppercase, user-facing reason why COPY cannot be used for [container]
+     * with this source video codec, or null when the stream can be copied.
+     * An unknown source codec is never assumed copyable.
+     */
+    fun copyBlockReason(container: String, sourceVideoCodec: String?): String? {
+        val format = normalize(container)
+        val source = videoCodecForName(sourceVideoCodec)
+        if (source != null && source in allowedVideo(format)) return null
+        val sourceLabel = source?.name ?: "SOURCE CODEC"
+        return "ERROR: COPY NOT SUPPORTED FOR $sourceLabel IN $format"
+    }
+
     /** Maps an ffprobe codec name to a [VideoCodec], or null when unknown. */
     fun videoCodecForName(name: String?): VideoCodec? {
         val n = name?.trim()?.lowercase() ?: return null

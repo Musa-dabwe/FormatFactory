@@ -369,6 +369,18 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
+        // A manually chosen COPY must not reach FFmpeg when the container cannot
+        // carry the source stream (e.g. H.264 into WEBM).
+        if (videoCodec == VideoCodec.COPY) {
+            val reason = ContainerPolicy.copyBlockReason(
+                state.outputFormat,
+                state.probeResult?.video?.codec
+            )
+            if (reason != null) {
+                _uiState.update { it.copy(message = reason) }
+                return
+            }
+        }
         _uiState.update {
             it.copy(jobState = FfJobState.Preparing(0L, it.inputSizeBytes), message = null)
         }

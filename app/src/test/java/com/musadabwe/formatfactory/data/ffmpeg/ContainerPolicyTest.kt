@@ -134,6 +134,36 @@ class ContainerPolicyTest {
     }
 
     @Test
+    fun copyBlockReason_blocksCodecTheContainerCannotCarry() {
+        val reason = ContainerPolicy.copyBlockReason("WEBM", "h264")
+        assertEquals("ERROR: COPY NOT SUPPORTED FOR H264 IN WEBM", reason)
+        assertEquals(
+            "ERROR: COPY NOT SUPPORTED FOR VP9 IN MOV",
+            ContainerPolicy.copyBlockReason("MOV", "vp9")
+        )
+    }
+
+    @Test
+    fun copyBlockReason_allowsMatchingContainerAndSource() {
+        assertNull(ContainerPolicy.copyBlockReason("WEBM", "vp9"))
+        assertNull(ContainerPolicy.copyBlockReason("MP4", "h264"))
+        assertNull(ContainerPolicy.copyBlockReason("MKV", "av1"))
+        assertNull(ContainerPolicy.copyBlockReason("AVI", "h264"))
+    }
+
+    @Test
+    fun copyBlockReason_blocksUnknownSourceCodec() {
+        assertEquals(
+            "ERROR: COPY NOT SUPPORTED FOR SOURCE CODEC IN WEBM",
+            ContainerPolicy.copyBlockReason("WEBM", null)
+        )
+        assertEquals(
+            "ERROR: COPY NOT SUPPORTED FOR SOURCE CODEC IN MP4",
+            ContainerPolicy.copyBlockReason("MP4", "mystery")
+        )
+    }
+
+    @Test
     fun canCopyVideo_onlyForAllowedSourceCodecs() {
         assertTrue(ContainerPolicy.canCopyVideo("WEBM", "vp9"))
         assertTrue(ContainerPolicy.canCopyVideo("MP4", "h264"))
