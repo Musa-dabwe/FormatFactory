@@ -96,6 +96,9 @@ object FFmpegCommandBuilder {
             val reEncodesVideo = request.videoCodec != null || request.precise
             when {
                 encoderName != null && !isCopy -> arg.addAll(listOf("-c:v", encoderName))
+                // COPY must be emitted explicitly: without it FFmpeg falls back
+                // to the container's default encoder and silently re-encodes.
+                isCopy -> arg.addAll(listOf("-c:v", "copy"))
                 request.precise -> arg.addAll(listOf("-c:v", "libx264", "-c:a", "aac"))
                 else -> Unit
             }

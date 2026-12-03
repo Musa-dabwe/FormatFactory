@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.musadabwe.formatfactory.data.ffmpeg.ContainerPolicy
 import com.musadabwe.formatfactory.data.ffmpeg.EncodeDefaults
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioCodec
@@ -68,6 +69,16 @@ fun VideoCodec.display(encoderMap: Map<VideoCodec, String>): String {
     return "$base ($encoder)"
 }
 
+/**
+ * Label for the automatic codec option, e.g. `AUTO (H.264 · LIBOPENH264)`.
+ * The encoder is appended with a middot so the AUTO prefix stays readable.
+ */
+fun VideoCodec.autoLabel(encoderMap: Map<VideoCodec, String>): String {
+    val base = display(emptyMap())
+    val encoder = encoderMap[this]?.uppercase() ?: return "AUTO ($base)"
+    return "AUTO ($base · $encoder)"
+}
+
 data class ConvertUiState(
     val inputUri: Uri? = null,
     val inputName: String? = null,
@@ -77,6 +88,7 @@ data class ConvertUiState(
     val mode: ConvertMode = ConvertMode.VIDEO,
     val outputFormat: String = "MP4",
     val videoCodec: VideoCodec = VideoCodec.H264,
+    val videoCodecAuto: Boolean = true,
     val resolution: Resolution = Resolution.SOURCE,
     val crf: Int = EncodeDefaults.CRF,
     val hardwareAccel: Boolean = true,
@@ -90,7 +102,23 @@ data class ConvertUiState(
     val sourceSize: DisplaySize? = null,
     val availableVideoCodecs: List<VideoCodec> = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1, VideoCodec.COPY),
     val codecEncoderMap: Map<VideoCodec, String> = emptyMap()
-)
+) {
+    /**
+     * Codec that will actually be requested. In AUTO mode it is derived from
+     * the output container and the encoders this device has; null means the
+     * container has no codec the device can encode.
+     */
+    val effectiveVideoCodec: VideoCodec?
+        get() = if (videoCodecAuto) {
+            ContainerPolicy.autoVideo(outputFormat, availableVideoCodecs)
+        } else {
+            videoCodec
+        }
+
+    /** COPY carries the source stream, so its geometry cannot be changed. */
+    val resolutionLocked: Boolean
+        get() = effectiveVideoCodec == VideoCodec.COPY
+}
 
 class ConvertViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -163,6 +191,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 // No geometry yet: presets derived from the old source must not
                 // survive a new pick, or a failed probe would send no scale.
                 resolution = Resolution.SOURCE,
+                videoCodecAuto = true,
                 jobState = if (wasPreparing) FfJobState.Idle else it.jobState
             )
         }
@@ -189,6 +218,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                         isPortrait = sourceSize?.isPortrait ?: false,
                         sourceSize = sourceSize,
                         videoCodec = mapSourceCodec(probe.video?.codec),
+                        videoCodecAuto = true,
                         resolution = mapSourceResolution(sourceSize),
                         sampleRate = probe.audio?.sampleRate?.toInt() ?: 44100,
                         outputFormat = mapSourceFormat(probe.format, state.outputFormat)
@@ -210,6 +240,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                 probeResult = null,
                 jobState = if (wasPreparing) FfJobState.Idle else it.jobState,
                 videoCodec = VideoCodec.H264,
+                videoCodecAuto = true,
                 resolution = Resolution.SOURCE,
                 crf = EncodeDefaults.CRF,
                 sampleRate = 44100,
@@ -229,23 +260,58 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setMode(mode: ConvertMode) {
-        _uiState.update { it.copy(mode = mode, outputFormat = if (mode == ConvertMode.VIDEO) "MP4" else "MP3") }
+        _uiState.update { state ->
+            val format = if (mode == ConvertMode.VIDEO) "MP4" else "MP3"
+            applyOutputFormat(state.copy(mode = mode), format)
+        }
     }
 
     fun setOutputFormat(format: String) {
-        _uiState.update { it.copy(outputFormat = format) }
+        _uiState.update { applyOutputFormat(it, format) }
+    }
+
+    /**
+     * Applies a container change to the video settings. A manually chosen codec
+     * that the new container cannot carry falls back to AUTO with a message,
+     * instead of producing an unplayable file.
+     */
+    private fun applyOutputFormat(state: ConvertUiState, format: String): ConvertUiState {
+        val next = state.copy(outputFormat = format)
+        // The AUDIO tab derives its codec from the format alone.
+        if (state.mode != ConvertMode.VIDEO) return next
+        val manualAllowed = state.videoCodecAuto ||
+            state.videoCodec == VideoCodec.COPY ||
+            ContainerPolicy.allowedVideo(format).contains(state.videoCodec)
+        if (manualAllowed) return next.withCopyResolutionLock()
+        return next.copy(
+            videoCodecAuto = true,
+            message = "${state.videoCodec.display(emptyMap())} NOT AVAILABLE FOR ${format.uppercase()} – AUTO"
+        ).withCopyResolutionLock()
     }
 
     fun setVideoCodec(codec: VideoCodec) {
-        _uiState.update { it.copy(videoCodec = codec) }
+        _uiState.update { it.copy(videoCodec = codec, videoCodecAuto = false).withCopyResolutionLock() }
+    }
+
+    fun setAutoCodec() {
+        _uiState.update { it.copy(videoCodecAuto = true).withCopyResolutionLock() }
     }
 
     fun setResolution(resolution: Resolution) {
         _uiState.update { state ->
+            // COPY cannot rescale: the row is disabled and any request is ignored.
+            if (state.resolutionLocked) return@update state.copy(resolution = Resolution.SOURCE)
             val usable = resolution == Resolution.SOURCE ||
                 resolution.targetSize(state.sourceSize) != null
             state.copy(resolution = if (usable) resolution else Resolution.SOURCE)
         }
+    }
+
+    /** COPY keeps the original frame size, so the preset is forced to SOURCE. */
+    private fun ConvertUiState.withCopyResolutionLock(): ConvertUiState {
+        if (effectiveVideoCodec != VideoCodec.COPY || resolution == Resolution.SOURCE) return this
+        android.util.Log.d("FFmpegCopy", "resolution forced to SOURCE")
+        return copy(resolution = Resolution.SOURCE)
     }
 
     fun setHardwareAccel(enabled: Boolean) {
@@ -294,17 +360,52 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         // start another cache copy or job. The state is set synchronously so
         // even back-to-back presses on the main thread are blocked.
         if (!FfJobState.canStartConversion(state.jobState, conversionJob?.isActive == true)) return
+        val videoCodec = if (state.mode == ConvertMode.VIDEO) resolveVideoCodec(state) else null
+        if (state.mode == ConvertMode.VIDEO && videoCodec == null) {
+            // Resolved before staging, so an impossible combination never copies
+            // a multi-GB input into the cache just to fail.
+            _uiState.update {
+                it.copy(message = "NO VIDEO ENCODER FOR ${state.outputFormat.uppercase()} – PICK ANOTHER FORMAT")
+            }
+            return
+        }
+        // A manually chosen COPY must not reach FFmpeg when the container cannot
+        // carry the source stream (e.g. H.264 into WEBM).
+        if (videoCodec == VideoCodec.COPY) {
+            val reason = ContainerPolicy.copyBlockReason(
+                state.outputFormat,
+                state.probeResult?.video?.codec
+            )
+            if (reason != null) {
+                _uiState.update { it.copy(message = reason) }
+                return
+            }
+        }
         _uiState.update {
             it.copy(jobState = FfJobState.Preparing(0L, it.inputSizeBytes), message = null)
         }
         conversionJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runConversion(state, uri)
+                runConversion(state, uri, videoCodec)
             }
             if (result != null) {
                 _uiState.update { it.copy(jobState = FfJobState.Idle, message = result) }
             }
         }
+    }
+
+    /**
+     * Effective codec for the request. AUTO normally resolves through the
+     * container policy; when this device has no encoder for any allowed codec
+     * the source video is stream-copied instead, but only if the container can
+     * actually carry it. Null means the conversion cannot be built.
+     */
+    private fun resolveVideoCodec(state: ConvertUiState): VideoCodec? {
+        state.effectiveVideoCodec?.let { return it }
+        if (ContainerPolicy.canCopyVideo(state.outputFormat, state.probeResult?.video?.codec)) {
+            return VideoCodec.COPY
+        }
+        return null
     }
 
     fun cancel() {
@@ -328,7 +429,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         return true
     }
 
-    private suspend fun runConversion(state: ConvertUiState, uri: Uri): String? {
+    private suspend fun runConversion(state: ConvertUiState, uri: Uri, videoCodec: VideoCodec?): String? {
         val app = getApplication<Application>()
         val cacheDir = app.cacheDir
         val stamp = System.currentTimeMillis()
@@ -356,19 +457,16 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         val outputFile = File(cacheDir, "out_$stamp.$ext")
         val request = when (state.mode) {
             ConvertMode.VIDEO -> {
-                var videoCodec = state.videoCodec
-                val isWebm = state.outputFormat.equals("WEBM", ignoreCase = true)
-                if (isWebm && videoCodec != VideoCodec.VP9 && videoCodec != VideoCodec.AV1) {
-                    videoCodec = VideoCodec.VP9
-                }
-                val encoderOverride = state.codecEncoderMap[videoCodec]
+                val codec = videoCodec ?: return "NO COMPATIBLE VIDEO ENCODER"
+                val isCopy = codec == VideoCodec.COPY
+                val encoderOverride = if (isCopy) null else state.codecEncoderMap[codec]
                 val isHardwareEncoder = encoderOverride?.contains("mediacodec") == true ||
                     encoderOverride?.contains("v4l2m2m") == true
-                val isCodecReEncodable = videoCodec == VideoCodec.H264 ||
-                    videoCodec == VideoCodec.H265 ||
-                    videoCodec == VideoCodec.AV1 ||
-                    videoCodec == VideoCodec.VP9
-                val encoderName = encoderOverride ?: videoCodec.ffmpegName
+                val isCodecReEncodable = codec == VideoCodec.H264 ||
+                    codec == VideoCodec.H265 ||
+                    codec == VideoCodec.AV1 ||
+                    codec == VideoCodec.VP9
+                val encoderName = encoderOverride ?: codec.ffmpegName
                 // CRF is only passed to encoders that honour it; the
                 // libopenh264/libkvazaar/hardware fallbacks get a
                 // resolution-derived bitrate instead of their own default.
@@ -378,15 +476,23 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
                     ?: state.sourceSize?.shortSide
                     ?: 720
                 val targetBitrate = if (useBitrate) EncodeDefaults.bitrateKbps(outputShortSide) else null
-                val audioCodec = audioCodecFor(state.outputFormat)
-                android.util.Log.d("FFmpegConvert", "codec=${videoCodec.name} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) EncodeDefaults.CRF else null} bitrate=$targetBitrate twoPass=false audioCodec=${audioCodec?.name} rotation=${state.rotationDegrees} portrait=${state.isPortrait}")
-                val scaleStr = state.resolution.targetSize(state.sourceSize)
-                    ?.let { "${it.width}:${it.height}" }
+                val audioCodec = resolveVideoAudio(state)
+                // COPY carries the source frames untouched, so any scale must go.
+                if (isCopy && state.resolution != Resolution.SOURCE) {
+                    android.util.Log.d("FFmpegCopy", "resolution forced to SOURCE")
+                }
+                val scaleStr = if (isCopy) {
+                    null
+                } else {
+                    state.resolution.targetSize(state.sourceSize)
+                        ?.let { "${it.width}:${it.height}" }
+                }
+                android.util.Log.d("FFmpegConvert", "codec=${codec.name} auto=${state.videoCodecAuto} encoderOverride=$encoderOverride isHW=$isHardwareEncoder crf=${if (useCrf) EncodeDefaults.CRF else null} bitrate=$targetBitrate twoPass=false audioCodec=${audioCodec?.name ?: "COPY"} rotation=${state.rotationDegrees} portrait=${state.isPortrait}")
                 logAspect(state, scaleStr)
                 FFmpegCommandBuilder.Request(
                     inputPath = inputFile.absolutePath,
                     outputPath = outputFile.absolutePath,
-                    videoCodec = videoCodec,
+                    videoCodec = codec,
                     videoEncoderOverride = encoderOverride,
                     audioCodec = audioCodec,
                     scale = scaleStr,
@@ -473,6 +579,23 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
         activeOutputFile = null
     }
 
+    /**
+     * Audio codec for the video path. Null means "stream-copy the source
+     * audio"; ContainerPolicy decides that from the probe, so Opus/Vorbis can
+     * no longer be copied into MP4/MOV.
+     */
+    private fun resolveVideoAudio(state: ConvertUiState): AudioCodec? {
+        val probe = state.probeResult
+        return when {
+            // Probe failed: source audio is unknown, so encode a safe codec.
+            probe == null -> ContainerPolicy.autoAudio(state.outputFormat)
+            // Probed and there is no audio stream: nothing to encode.
+            probe.audio?.codec == null -> null
+            else -> ContainerPolicy.audioForConversion(state.outputFormat, probe.audio.codec)
+        }
+    }
+
+    /** Output-format to codec mapping for the AUDIO tab only. */
     private fun audioCodecFor(format: String): AudioCodec? = when (format.uppercase()) {
         "MP3" -> AudioCodec.MP3
         "AAC", "M4A" -> AudioCodec.AAC
