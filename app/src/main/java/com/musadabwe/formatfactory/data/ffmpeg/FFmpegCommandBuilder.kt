@@ -42,8 +42,7 @@ object FFmpegCommandBuilder {
         val precise: Boolean = false,
         val audioFilterSet: AudioFilterSet? = null,
         val audioSampleRate: Int = 44100,
-        val passLogDir: String? = null,
-        val rotationDegrees: Int = 0
+        val passLogDir: String? = null
     )
 
     fun build(request: Request): String {
@@ -83,11 +82,10 @@ object FFmpegCommandBuilder {
             if (!isCopy) {
                 val needsMul8 = encoderName == "libkvazaar"
                 val filters = buildList {
-                    request.rotationDegrees.let { rot ->
-                        if (rot == 90) add("transpose=1")
-                        else if (rot == 180) add("transpose=1,transpose=1")
-                        else if (rot == 270) add("transpose=2")
-                    }
+                    // Rotation is left to FFmpeg's autorotate: it runs before
+                    // the filter chain, so `scale` must use displayed (post
+                    // rotation) dimensions. An explicit transpose here would
+                    // rotate twice and leave stale rotation metadata behind.
                     request.scale?.let { add("scale=$it") }
                     if (needsMul8) add("pad=ceil(iw/8)*8:ceil(ih/8)*8:0:0:black")
                     request.frameRate?.let { add("fps=$it") }

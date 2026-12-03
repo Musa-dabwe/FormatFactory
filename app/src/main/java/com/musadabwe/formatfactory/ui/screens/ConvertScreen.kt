@@ -29,12 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.musadabwe.formatfactory.data.ffmpeg.CopyProgress
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
+import com.musadabwe.formatfactory.data.ffmpeg.Timecode
 import com.musadabwe.formatfactory.ui.components.FfCard
 import com.musadabwe.formatfactory.ui.components.FfDropdownRow
 import com.musadabwe.formatfactory.ui.components.FfJobProgress
@@ -105,12 +108,30 @@ fun ConvertScreen(
                 .padding(16.dp),
         ) {
             if (uiState.inputName != null) {
-                Text(
-                    text = uiState.inputName!!.uppercase(),
-                    fontSize = 12.sp,
-                    color = FfTextPrimary,
+                Column(
                     modifier = Modifier.align(Alignment.Center).fillMaxWidth()
-                )
+                ) {
+                    Text(
+                        text = uiState.inputName!!.uppercase(),
+                        fontSize = 12.sp,
+                        color = FfTextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val readyParts = mutableListOf("READY")
+                    uiState.inputSizeBytes?.let { readyParts += CopyProgress.formatBytes(it) }
+                    (uiState.inputDurationSec ?: uiState.probeResult?.durationSec)?.let {
+                        readyParts += Timecode.formatClock(it)
+                    }
+                    Text(
+                        text = readyParts.joinToString(" · "),
+                        fontSize = 11.sp,
+                        letterSpacing = 1.sp,
+                        color = FfTextSecondary
+                    )
+                }
                 Text(
                     text = "CLEAR",
                     fontSize = 11.sp,
@@ -201,23 +222,6 @@ fun ConvertScreen(
             CodecDropdown(viewModel, uiState)
             Spacer(Modifier.height(10.dp))
             ResolutionDropdown(viewModel, uiState)
-            FfSlider(
-                label = "CRF Quality",
-                value = uiState.crf / 51f,
-                valueText = uiState.crf.toString(),
-                onValueChange = { viewModel.setCrf((it * 51).toInt()) }
-            )
-            FfSlider(
-                label = "Bitrate (kbps)",
-                value = ((uiState.bitrateKbps - 0) / 20_000f).coerceIn(0f, 1f),
-                valueText = uiState.bitrateKbps.toString(),
-                onValueChange = { viewModel.setBitrate((it * 20_000).toInt()) }
-            )
-            FfToggle(
-                label = "Two-Pass Encoding",
-                checked = uiState.twoPass,
-                onCheckedChange = viewModel::setTwoPass
-            )
             FfToggle(
                 label = "Hardware Acceleration",
                 checked = uiState.hardwareAccel,
@@ -279,13 +283,16 @@ fun ConvertScreen(
                 color = if (message.startsWith("ERROR")) FfError else FfTextSecondary
             )
         }
-        (uiState.jobState as? FfJobState.Running)?.let { running ->
-            Spacer(Modifier.height(12.dp))
-            FfJobProgress(running)
+        when (val job = uiState.jobState) {
+            is FfJobState.Preparing, is FfJobState.Running -> {
+                Spacer(Modifier.height(12.dp))
+                FfJobProgress(job)
+            }
+            else -> {}
         }
 
         Spacer(Modifier.height(24.dp))
-        if (uiState.jobState is FfJobState.Running) {
+        if (FfJobState.isBusy(uiState.jobState)) {
             FfSecondaryButton(text = "Cancel") { viewModel.cancel() }
         } else {
             FfPrimaryButton(text = "Convert Now") { viewModel.convert() }
@@ -300,13 +307,13 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
     var open by remember { mutableStateOf(false) }
     FfDropdownRow(
         label = "Codec",
-        value = uiState.videoCodec.display,
+        value = uiState.videoCodec.display(uiState.codecEncoderMap),
         onClick = { open = !open }
     )
     if (open) {
         uiState.availableVideoCodecs.forEach { option ->
             Text(
-                text = option.display,
+                text = option.display(uiState.codecEncoderMap),
                 fontSize = 13.sp,
                 color = if (uiState.videoCodec == option) FfTextPrimary else FfTextSecondary,
                 modifier = Modifier
@@ -323,35 +330,28 @@ private fun CodecDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) 
 @Composable
 private fun ResolutionDropdown(viewModel: ConvertViewModel, uiState: ConvertUiState) {
     var open by remember { mutableStateOf(false) }
-    val currentLabel = if (uiState.isPortrait && uiState.resolution != Resolution.SOURCE) {
-        uiState.resolution.displayForPortrait()
-    } else {
-        uiState.resolution.display
-    }
+    val source = uiState.sourceSize
     FfDropdownRow(
         label = "Resolution",
-        value = currentLabel,
+        value = uiState.resolution.label(source),
         onClick = { open = !open }
     )
     if (open) {
-        Resolution.entries.forEach { option ->
-            val optionLabel = if (uiState.isPortrait && option != Resolution.SOURCE) {
-                option.displayForPortrait()
-            } else {
-                option.display
+        Resolution.entries
+            .filter { it == Resolution.SOURCE || it.targetSize(source) != null }
+            .forEach { option ->
+                Text(
+                    text = option.label(source),
+                    fontSize = 13.sp,
+                    color = if (uiState.resolution == option) FfTextPrimary else FfTextSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setResolution(option); open = false }
+                        .background(FfElevated)
+                        .border(1.dp, FfBorder)
+                        .padding(vertical = 10.dp)
+                )
             }
-            Text(
-                text = optionLabel,
-                fontSize = 13.sp,
-                color = if (uiState.resolution == option) FfTextPrimary else FfTextSecondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { viewModel.setResolution(option); open = false }
-                    .background(FfElevated)
-                    .border(1.dp, FfBorder)
-                    .padding(vertical = 10.dp)
-            )
-        }
     }
 }
 

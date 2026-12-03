@@ -38,6 +38,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.musadabwe.formatfactory.data.ffmpeg.CopyProgress
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.ProgressEstimator
 import com.musadabwe.formatfactory.ui.theme.FfBorder
@@ -389,33 +390,63 @@ fun FfProgressBar(progress: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * The standard running-job readout: stage label, 4dp bar, percentage and ETA.
- * Unknown duration (or a job without statistics) shows an empty bar and
- * "ESTIMATING..." instead of a misleading number.
+ * The standard job readout: stage label, 4dp bar, percentage and a detail line.
+ * Renders the PREPARING cache-copy phase (bytes copied / total) and RUNNING
+ * FFmpeg jobs (ETA). Unknown duration or size shows an empty bar and
+ * "ESTIMATING..."/"COPYING INPUT..." instead of a misleading number.
  */
 @Composable
-fun FfJobProgress(state: FfJobState.Running, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(text = state.stage.uppercase(), fontSize = 12.sp, color = FfTextPrimary)
-        Spacer(Modifier.height(8.dp))
-        FfProgressBar(if (state.indeterminate) 0f else state.progress)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (state.indeterminate) {
-                "ESTIMATING..."
-            } else {
-                "${(state.progress * 100).toInt()}% COMPLETE"
-            },
-            fontSize = 11.sp,
-            color = FfTextSecondary
-        )
-        if (!state.indeterminate) {
-            Text(
-                text = ProgressEstimator.formatRemainingTime(state.etaSeconds),
-                fontSize = 11.sp,
-                color = FfTextSecondary
-            )
+fun FfJobProgress(state: FfJobState, modifier: Modifier = Modifier) {
+    when (state) {
+        is FfJobState.Preparing -> {
+            Column(modifier = modifier.fillMaxWidth()) {
+                Text(text = "PREPARING", fontSize = 12.sp, color = FfTextPrimary)
+                Spacer(Modifier.height(8.dp))
+                FfProgressBar(if (state.indeterminate) 0f else state.progress)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (state.indeterminate) {
+                        "COPYING INPUT..."
+                    } else {
+                        "${(state.progress * 100).toInt()}% COMPLETE"
+                    },
+                    fontSize = 11.sp,
+                    color = FfTextSecondary
+                )
+                Text(
+                    text = CopyProgress.readout(state.bytesCopied, state.totalBytes),
+                    fontSize = 11.sp,
+                    color = FfTextSecondary
+                )
+            }
         }
+
+        is FfJobState.Running -> {
+            Column(modifier = modifier.fillMaxWidth()) {
+                Text(text = state.stage.uppercase(), fontSize = 12.sp, color = FfTextPrimary)
+                Spacer(Modifier.height(8.dp))
+                FfProgressBar(if (state.indeterminate) 0f else state.progress)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (state.indeterminate) {
+                        "ESTIMATING..."
+                    } else {
+                        "${(state.progress * 100).toInt()}% COMPLETE"
+                    },
+                    fontSize = 11.sp,
+                    color = FfTextSecondary
+                )
+                if (!state.indeterminate) {
+                    Text(
+                        text = ProgressEstimator.formatRemainingTime(state.etaSeconds),
+                        fontSize = 11.sp,
+                        color = FfTextSecondary
+                    )
+                }
+            }
+        }
+
+        else -> Unit
     }
 }
 

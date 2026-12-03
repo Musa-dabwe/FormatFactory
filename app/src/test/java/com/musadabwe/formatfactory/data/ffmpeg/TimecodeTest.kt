@@ -22,6 +22,14 @@ class TimecodeTest {
     }
 
     @Test
+    fun formatsWholeSecondClock() {
+        assertEquals("00:00:00", Timecode.formatClock(0.0))
+        assertEquals("00:05:00", Timecode.formatClock(300.9))
+        assertEquals("01:02:03", Timecode.formatClock(3723.0))
+        assertEquals("00:00:00", Timecode.formatClock(-4.0))
+    }
+
+    @Test
     fun rejectsGarbage() {
         assertNull(Timecode.parse(""))
         assertNull(Timecode.parse("abc"))

@@ -4,6 +4,7 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.Request
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class FFmpegCommandBuilderTest {
@@ -56,6 +57,25 @@ class FFmpegCommandBuilderTest {
             "-y -i /in.mp4 -vf scale=1280:720,fps=30 -c:v libx264 -c:a copy -crf 23 -movflags +faststart /out.mp4",
             cmd
         )
+    }
+
+    @Test
+    fun rotatedSource_reliesOnAutorotateAndScalesToDisplayedSize() {
+        // Rotation must come from FFmpeg's autorotate, which runs before the
+        // filter chain; an explicit transpose would rotate twice.
+        val cmd = FFmpegCommandBuilder.build(
+            Request(
+                inputPath = "/in.mp4",
+                outputPath = "/out.mp4",
+                videoCodec = VideoCodec.H264,
+                scale = "1080:1920"
+            )
+        )
+        assertEquals(
+            "-y -i /in.mp4 -vf scale=1080:1920 -c:v libx264 -c:a copy -movflags +faststart /out.mp4",
+            cmd
+        )
+        assertFalse("command must not bake rotation again: $cmd", cmd.contains("transpose"))
     }
 
     @Test

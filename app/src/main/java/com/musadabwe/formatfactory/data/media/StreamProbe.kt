@@ -24,8 +24,7 @@ data class ProbeResult(
             val v = video ?: return false
             val w = v.width ?: return false
             val h = v.height ?: return false
-            val rot = v.rotationDegrees
-            return if (rot == 90 || rot == 270) h > w else h < w
+            return ResolutionMath.displayedSize(w, h, v.rotationDegrees).isPortrait
         }
 }
 

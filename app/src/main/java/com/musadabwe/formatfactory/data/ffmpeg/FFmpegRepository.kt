@@ -24,6 +24,20 @@ import java.util.concurrent.atomic.AtomicLong
 
 sealed interface FfJobState {
     data object Idle : FfJobState
+
+    /**
+     * Input-staging phase (cache copy) before an FFmpeg session exists.
+     * Owned by the ViewModel that stages the input; the repository itself
+     * never emits it. [totalBytes] is null when the provider reports no size.
+     */
+    data class Preparing(
+        val bytesCopied: Long = 0L,
+        val totalBytes: Long? = null
+    ) : FfJobState {
+        val indeterminate: Boolean get() = totalBytes == null || totalBytes <= 0L
+        val progress: Float get() = CopyProgress.fraction(bytesCopied, totalBytes)
+    }
+
     data class Running(
         val progress: Float,
         val etaSeconds: Long? = null,
@@ -33,6 +47,19 @@ sealed interface FfJobState {
     data class Completed(val outputPath: String) : FfJobState
     data class Failed(val message: String) : FfJobState
     data object Cancelled : FfJobState
+
+    companion object {
+        /** True while input is being staged or an FFmpeg session is live. */
+        fun isBusy(state: FfJobState): Boolean = state is Preparing || state is Running
+
+        /**
+         * Re-entry gate for starting a new conversion: blocked while preparing
+         * or running, and while a staging coroutine is still in flight even if
+         * the observed state was overwritten by another screen's job.
+         */
+        fun canStartConversion(state: FfJobState, copyInFlight: Boolean): Boolean =
+            !copyInFlight && !isBusy(state)
+    }
 }
 
 class FFmpegRepository private constructor() {
