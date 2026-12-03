@@ -531,4 +531,41 @@ class FFmpegCommandBuilderTest {
             cmd
         )
     }
+
+    @Test
+    fun webmWithVp9AndOpus_usesContainerSafeCodecs() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(
+                inputPath = "/in.mkv",
+                outputPath = "/out.webm",
+                videoCodec = VideoCodec.VP9,
+                audioCodec = AudioCodec.OPUS
+            )
+        )
+        assertEquals("-y -i /in.mkv -c:v libvpx-vp9 -c:a libopus /out.webm", cmd)
+    }
+
+    @Test
+    fun copyVideo_isEmittedExplicitly() {
+        // Without an explicit -c:v copy FFmpeg re-encodes with the container
+        // default, so COPY would silently change the stream.
+        val cmd = FFmpegCommandBuilder.build(
+            Request(inputPath = "/in.mp4", outputPath = "/out.mp4", videoCodec = VideoCodec.COPY)
+        )
+        assertEquals("-y -i /in.mp4 -c:v copy -c:a copy -movflags +faststart /out.mp4", cmd)
+        assertFalse("COPY must not add filters: $cmd", cmd.contains("-vf"))
+    }
+
+    @Test
+    fun copyVideo_withReEncodedAudio_keepsVideoUntouched() {
+        val cmd = FFmpegCommandBuilder.build(
+            Request(
+                inputPath = "/in.mkv",
+                outputPath = "/out.mp4",
+                videoCodec = VideoCodec.COPY,
+                audioCodec = AudioCodec.AAC
+            )
+        )
+        assertEquals("-y -i /in.mkv -c:v copy -c:a aac -movflags +faststart /out.mp4", cmd)
+    }
 }
