@@ -12,6 +12,9 @@ import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.AudioFilterS
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder.VideoCodec
 import com.musadabwe.formatfactory.data.ffmpeg.FfJobState
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegRepository
+import com.musadabwe.formatfactory.data.ffmpeg.withEqBand
+import com.musadabwe.formatfactory.data.ffmpeg.withTempo
+import com.musadabwe.formatfactory.data.ffmpeg.withVolumeDb
 import com.musadabwe.formatfactory.data.export.JobMetadata
 import com.musadabwe.formatfactory.data.media.DisplaySize
 import com.musadabwe.formatfactory.data.media.ExportCategory
@@ -323,7 +326,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setFilterVolume(volumeDb: Float) {
-        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(volumeDb = volumeDb.coerceIn(-20f, 20f))) }
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.withVolumeDb(volumeDb)) }
     }
 
     fun setFilterNormalize(enabled: Boolean) {
@@ -335,7 +338,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setFilterTempo(tempo: Float) {
-        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.copy(tempo = tempo.coerceIn(0.5f, 2f))) }
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.withTempo(tempo)) }
     }
 
     fun setFilterPitch(semitones: Int) {
@@ -343,11 +346,7 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setFilterEqBand(index: Int, gainDb: Float) {
-        _uiState.update { s ->
-            val bands = s.audioFilters.eqGainsDb.toMutableList()
-            if (index in bands.indices) bands[index] = gainDb.coerceIn(-12f, 12f)
-            s.copy(audioFilters = s.audioFilters.copy(eqGainsDb = bands))
-        }
+        _uiState.update { s -> s.copy(audioFilters = s.audioFilters.withEqBand(index, gainDb)) }
     }
 
     fun convert() {

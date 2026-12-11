@@ -44,6 +44,12 @@ Room's KSP `DatabaseVerifier` needs `org.xerial:sqlite-jdbc` at build time (KSP 
 
 `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, `READ_MEDIA_IMAGES` (API 26+ uses `READ_MEDIA_*`), `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` (present), `POST_NOTIFICATIONS`. Add the media/notification ones when wiring file access and background jobs.
 
+## Agent model workflow
+
+- **Main session agent — DeepSeek V4.1 Flash Free.** Owns the session: planning, orchestrating subagents, running the test suite and builds, installing/exporting APKs, and maintaining docs (`docs/`, `AGENTS.md`, build manifests). Every completion claim must be backed by the actual command output.
+- **Subagent model — Kimi K3 (`opencode-go/kimi-k3`).** Used through the `subagent` tool with `model: "opencode-go/kimi-k3"` for code review, debugging, and implementation. Each subagent starts with fresh context, so pass it self-contained scope and constraints. Reviews are read-only. Implementation subagents may run Gradle test/build commands to observe red/green and verify their own work; the main agent still runs the final suite and build and owns artifact export and docs. On this host, Gradle needs `ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk` and `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2`.
+- Typical loop: main investigates and plans → Kimi implements or reviews (running its own tests) → main runs `./gradlew test assembleDebug`, verifies the evidence, installs, and updates docs/manifests.
+
 ## Build environment
 
 Developed in Termux / AndroidIDE on Android. Use `pkexec` (not `sudo`) for any elevated command. Build with the wrapper: `./gradlew assembleDebug`. Usual commands: `./gradlew build`, `./gradlew installDebug`.

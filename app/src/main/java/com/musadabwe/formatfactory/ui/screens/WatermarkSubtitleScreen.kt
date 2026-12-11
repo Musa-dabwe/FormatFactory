@@ -134,7 +134,8 @@ fun WatermarkSubtitleScreen(
                         label = "Font Size",
                         value = ((wm.fontSize - 12) / 60f).coerceIn(0f, 1f),
                         valueText = wm.fontSize.toString(),
-                        onValueChange = { watermarkViewModel.setFontSize((it * 60 + 12).toInt()) }
+                        onValueChange = { watermarkViewModel.setFontSize((it * 60 + 12).toInt()) },
+                        steps = 59
                     )
                     Spacer(Modifier.height(8.dp))
                     ColorDropdown(selected = wm.textColor, onSelect = watermarkViewModel::setTextColor)
@@ -148,7 +149,8 @@ fun WatermarkSubtitleScreen(
                         label = "Font Size",
                         value = ((wm.timestampFontSize - 12) / 60f).coerceIn(0f, 1f),
                         valueText = wm.timestampFontSize.toString(),
-                        onValueChange = { watermarkViewModel.setTimestampFontSize((it * 60 + 12).toInt()) }
+                        onValueChange = { watermarkViewModel.setTimestampFontSize((it * 60 + 12).toInt()) },
+                        steps = 59
                     )
                 }
             }
