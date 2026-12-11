@@ -33,7 +33,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -240,9 +245,11 @@ fun FfSlider(
     value: Float,
     valueText: String,
     onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    steps: Int = 0
 ) {
     val density = LocalDensity.current
+    val semanticValue = snapSliderProgress(value, steps)
     var trackWidthPx by remember { mutableIntStateOf(0) }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -258,6 +265,14 @@ fun FfSlider(
                 .fillMaxWidth()
                 .height(48.dp)
                 .onSizeChanged { trackWidthPx = it.width }
+                .semantics {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo(semanticValue, 0f..1f, steps)
+                    setProgress { requestedValue ->
+                        onValueChange(snapSliderProgress(requestedValue, steps))
+                        true
+                    }
+                }
                 .pointerInput(trackWidthPx) {
                     detectTapGestures { offset ->
                         if (trackWidthPx > 0) {

@@ -22,9 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.musadabwe.formatfactory.data.ffmpeg.AudioFilterValues
 import com.musadabwe.formatfactory.data.ffmpeg.ContainerPolicy
 import com.musadabwe.formatfactory.data.ffmpeg.CopyProgress
 import com.musadabwe.formatfactory.data.ffmpeg.FFmpegCommandBuilder
@@ -61,6 +62,7 @@ import com.musadabwe.formatfactory.ui.viewmodel.ConvertViewModel
 import com.musadabwe.formatfactory.ui.viewmodel.Resolution
 import com.musadabwe.formatfactory.ui.viewmodel.autoLabel
 import com.musadabwe.formatfactory.ui.viewmodel.display
+import kotlin.math.roundToInt
 
 private val VIDEO_FORMATS = listOf("MP4", "MKV", "AVI", "MOV", "WEBM")
 private val AUDIO_FORMATS = listOf("MP3", "AAC", "M4A", "OGG", "FLAC", "WAV")
@@ -183,7 +185,15 @@ fun ConvertScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        var selectedTab by remember { mutableIntStateOf(0) }
+        // VIDEO/AUDIO selection is derived from the ViewModel mode, not kept in
+        // local state, so clearing the input or recreating the screen cannot
+        // leave the highlighted tab out of sync with the visible panel.
+        var effectsSelected by rememberSaveable { mutableStateOf(false) }
+        val selectedTab = when {
+            uiState.mode == ConvertMode.AUDIO -> 1
+            effectsSelected -> 2
+            else -> 0
+        }
 
         FfSegmentedTabs(
             tabs = listOf("VIDEO", "AUDIO", "EFFECTS", "GIF"),
@@ -191,16 +201,16 @@ fun ConvertScreen(
             disabledIndices = if (uiState.mode == ConvertMode.AUDIO) setOf(2) else emptySet(),
             onSelect = { index ->
                 when (index) {
-                    0 -> { viewModel.setMode(ConvertMode.VIDEO); selectedTab = 0 }
-                    1 -> { viewModel.setMode(ConvertMode.AUDIO); selectedTab = 1 }
-                    2 -> if (uiState.mode == ConvertMode.VIDEO) selectedTab = 2
+                    0 -> { viewModel.setMode(ConvertMode.VIDEO); effectsSelected = false }
+                    1 -> { viewModel.setMode(ConvertMode.AUDIO); effectsSelected = false }
+                    2 -> if (uiState.mode == ConvertMode.VIDEO) effectsSelected = true
                     3 -> onOpenGif()
                 }
             }
         )
         Spacer(Modifier.height(16.dp))
 
-        if (selectedTab == 2 && uiState.mode == ConvertMode.VIDEO) {
+        if (selectedTab == 2) {
             WatermarkSubtitleScreen()
         } else {
         FfSectionHeader("Output Format")
@@ -239,11 +249,15 @@ fun ConvertScreen(
             Spacer(Modifier.height(8.dp))
             FfCard(modifier = Modifier.fillMaxWidth()) {
                 val filters = uiState.audioFilters
+                val dbLimit = AudioFilterValues.DB_LIMIT.toFloat()
+                val dbSpan = dbLimit * 2f
+                val tempoSpan = AudioFilterValues.TEMPO_MAX - AudioFilterValues.TEMPO_MIN
                 FfSlider(
                     label = "Volume (dB)",
-                    value = ((filters.volumeDb + 20f) / 40f).coerceIn(0f, 1f),
-                    valueText = "${signed(filters.volumeDb)} dB",
-                    onValueChange = { viewModel.setFilterVolume(it * 40f - 20f) }
+                    value = ((filters.volumeDb + dbLimit) / dbSpan).coerceIn(0f, 1f),
+                    valueText = "${signed(filters.volumeDb.toInt())} dB",
+                    onValueChange = { viewModel.setFilterVolume(it * dbSpan - dbLimit) },
+                    steps = 23
                 )
                 FfToggle(
                     label = "Normalize (EBU R128)",
@@ -257,15 +271,17 @@ fun ConvertScreen(
                 )
                 FfSlider(
                     label = "Tempo",
-                    value = ((filters.tempo - 0.5f) / 1.5f).coerceIn(0f, 1f),
+                    value = ((filters.tempo - AudioFilterValues.TEMPO_MIN) / tempoSpan).coerceIn(0f, 1f),
                     valueText = "${formatTempo(filters.tempo)}x",
-                    onValueChange = { viewModel.setFilterTempo(it * 1.5f + 0.5f) }
+                    onValueChange = { viewModel.setFilterTempo(it * tempoSpan + AudioFilterValues.TEMPO_MIN) },
+                    steps = 5
                 )
                 FfSlider(
                     label = "Pitch Shift (st)",
                     value = ((filters.pitchSemitones + 12f) / 24f).coerceIn(0f, 1f),
                     valueText = signed(filters.pitchSemitones),
-                    onValueChange = { viewModel.setFilterPitch((it * 24f - 12f).toInt()) }
+                    onValueChange = { viewModel.setFilterPitch((it * 24f - 12f).roundToInt()) },
+                    steps = 23
                 )
                 FfSectionHeader("Equalizer")
                 Spacer(Modifier.height(4.dp))
@@ -390,6 +406,8 @@ private fun DropdownOption(text: String, selected: Boolean, onClick: () -> Unit)
 
 @Composable
 private fun EqBandRow(label: String, value: Float, onValueChange: (Float) -> Unit) {
+    val dbLimit = AudioFilterValues.DB_LIMIT.toFloat()
+    val dbSpan = dbLimit * 2f
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -398,16 +416,14 @@ private fun EqBandRow(label: String, value: Float, onValueChange: (Float) -> Uni
     ) {
         FfSlider(
             label = label,
-            value = ((value + 12f) / 24f).coerceIn(0f, 1f),
-            valueText = signed(value),
-            onValueChange = { onValueChange(it * 24f - 12f) },
-            modifier = Modifier.weight(1f)
+            value = ((value + dbLimit) / dbSpan).coerceIn(0f, 1f),
+            valueText = signed(value.toInt()),
+            onValueChange = { onValueChange(it * dbSpan - dbLimit) },
+            modifier = Modifier.weight(1f),
+            steps = 23
         )
     }
 }
-
-private fun signed(value: Float): String =
-    if (value > 0) "+${trim(value)}" else trim(value)
 
 private fun signed(value: Int): String =
     if (value > 0) "+$value" else value.toString()
@@ -424,6 +440,3 @@ private fun freqLabel(freq: Long): String = when (freq) {
     20000L -> "20KHZ"
     else -> "${freq}HZ"
 }
-
-private fun trim(value: Float): String =
-    if (value == value.toInt().toFloat()) value.toInt().toString() else value.toString()
