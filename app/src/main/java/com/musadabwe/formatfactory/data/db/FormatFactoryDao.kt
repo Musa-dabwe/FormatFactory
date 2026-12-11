@@ -23,4 +23,7 @@ interface HistoryDao {
 
     @Query("SELECT * FROM history_entries ORDER BY timestamp DESC LIMIT 50")
     fun observeRecent(): Flow<List<HistoryEntry>>
+
+    @Query("DELETE FROM history_entries")
+    suspend fun clearAll()
 }

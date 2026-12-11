@@ -151,10 +151,39 @@ class FFmpegRepository private constructor() {
     }
 
     private suspend fun executeSync(command: String): Boolean = withContext(Dispatchers.IO) {
+        val startedMs = System.currentTimeMillis()
         try {
             val session = FFmpegKit.execute(command)
-            session.returnCode?.isValueSuccess == true
-        } catch (_: Exception) {
+            val rc = session.returnCode
+            val elapsedMs = (System.currentTimeMillis() - startedMs).coerceAtLeast(0L)
+            val isSuccess = rc?.isValueSuccess == true
+            val isCancel = rc?.isValueCancel == true
+            val status = when {
+                isSuccess -> "success"
+                isCancel -> "cancel"
+                else -> "fail"
+            }
+            val outputText = session.output?.takeIf { it.isNotBlank() }
+            val rawOutput = outputText
+                ?: session.failStackTrace?.takeIf { it.isNotBlank() }
+            // Failed FFmpeg output buries its errors after the banner, so keep
+            // its tail; a failStackTrace fallback keeps its head (exception first).
+            val keepTail = status == "fail" && outputText != null
+            val msg = "session=${session.sessionId} rc=${rc?.value} status=$status " +
+                "elapsedMs=$elapsedMs output=${FFmpegResultLog.truncateForLog(rawOutput, keepTail = keepTail)}"
+            if (isSuccess || isCancel) {
+                android.util.Log.d("FFmpegResult", msg)
+            } else {
+                android.util.Log.e("FFmpegResult", msg)
+            }
+            isSuccess
+        } catch (e: Exception) {
+            val elapsedMs = (System.currentTimeMillis() - startedMs).coerceAtLeast(0L)
+            android.util.Log.e(
+                "FFmpegResult",
+                "session=null rc=null status=fail elapsedMs=$elapsedMs exception=${e.message}",
+                e
+            )
             false
         }
     }
@@ -177,13 +206,34 @@ class FFmpegRepository private constructor() {
             { finished: Session ->
                 sessionId = null
                 val rc = finished.returnCode
+                val elapsedMs = (System.currentTimeMillis() - jobStartedAtMs).coerceAtLeast(0L)
+                val isSuccess = rc?.isValueSuccess == true
+                val isCancel = rc?.isValueCancel == true
+                val status = when {
+                    isSuccess -> "success"
+                    isCancel -> "cancel"
+                    else -> "fail"
+                }
+                val outputText = finished.output?.takeIf { it.isNotBlank() }
+                val rawOutput = outputText
+                    ?: finished.failStackTrace?.takeIf { it.isNotBlank() }
+                // Failed FFmpeg output buries its errors after the banner, so
+                // keep its tail; a failStackTrace fallback keeps its head.
+                val keepTail = status == "fail" && outputText != null
+                val resultMsg = "session=${finished.sessionId} rc=${rc?.value} status=$status " +
+                    "elapsedMs=$elapsedMs output=${FFmpegResultLog.truncateForLog(rawOutput, keepTail = keepTail)}"
+                if (isSuccess || isCancel) {
+                    android.util.Log.d("FFmpegResult", resultMsg)
+                } else {
+                    android.util.Log.e("FFmpegResult", resultMsg)
+                }
                 when {
-                    rc?.isValueSuccess == true -> {
+                    isSuccess -> {
                         _state.value = FfJobState.Completed(outputPath)
                         publish(JobResult.completed(jobId, outputPath, metadata))
                     }
 
-                    rc?.isValueCancel == true -> _state.value = FfJobState.Cancelled
+                    isCancel -> _state.value = FfJobState.Cancelled
 
                     else -> {
                         val message = (finished.output ?: finished.failStackTrace ?: "No output").take(5000)

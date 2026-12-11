@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -18,14 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,7 +45,9 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.musadabwe.formatfactory.data.ffmpeg.CopyProgress
@@ -160,6 +167,27 @@ fun FfDestructiveButton(
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
             color = FfError
+        )
+    }
+}
+
+@Composable
+fun FfSmallTextButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .border(1.dp, FfBorder)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = text.uppercase(),
+            fontSize = 11.sp,
+            letterSpacing = 1.sp,
+            color = FfTextSecondary
         )
     }
 }
@@ -511,6 +539,31 @@ fun FfLogBox(
     text: String,
     modifier: Modifier = Modifier
 ) {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val bottomTolerancePx = with(density) { 8.dp.toPx() }.toInt()
+    var autoFollow by remember { mutableStateOf(true) }
+
+    // Content grows -> maxValue changes after layout -> re-pin if following.
+    LaunchedEffect(scrollState.maxValue) {
+        if (autoFollow && scrollState.maxValue != Int.MAX_VALUE) {
+            scrollState.scrollTo(scrollState.maxValue)
+        }
+    }
+
+    // Only value changes flip auto-follow. Programmatic scrollTo lands exactly on
+    // maxValue, so it keeps autoFollow true; user scroll-up makes it false.
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.value }.collect { value ->
+            val max = scrollState.maxValue
+            if (max in 1 until Int.MAX_VALUE) {
+                autoFollow = value >= max - bottomTolerancePx
+            }
+        }
+    }
+
+    val lines = remember(text) { FfLogLines.split(text).takeLast(200) }
+    val displayLines = if (lines.isEmpty()) listOf(" ") else lines
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -518,12 +571,28 @@ fun FfLogBox(
             .border(1.dp, FfBorder)
             .padding(10.dp)
     ) {
-        Text(
-            text = text.ifEmpty { " " },
-            fontSize = 11.sp,
-            letterSpacing = 0.sp,
-            color = FfTextSecondary,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-        )
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState)) {
+            displayLines.forEachIndexed { index, line ->
+                if (index > 0) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(FfElevated)
+                    )
+                }
+                Text(
+                    text = line,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    fontSize = 11.sp,
+                    letterSpacing = 0.sp,
+                    color = FfTextSecondary,
+                    fontFamily = FontFamily.Monospace,
+                    softWrap = false,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip
+                )
+            }
+        }
     }
 }

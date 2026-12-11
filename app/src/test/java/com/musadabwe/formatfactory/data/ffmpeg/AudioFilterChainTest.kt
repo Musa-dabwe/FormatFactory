@@ -39,7 +39,25 @@ class AudioFilterChainTest {
             AudioFilterSet(normalize = true, noiseReduce = true),
             44100
         )
-        assertEquals("anlmdn,loudnorm", chain)
+        assertEquals("anlmdn,loudnorm,aresample=44100", chain)
+    }
+
+    @Test
+    fun normalizeOnly_endsWithSelectedRateResample() {
+        val chain = FFmpegCommandBuilder.buildAudioFilterChain(
+            AudioFilterSet(normalize = true),
+            48000
+        )
+        assertEquals("loudnorm,aresample=48000", chain)
+    }
+
+    @Test
+    fun pitchAndNormalize_emitsPitchBeforeLoudnormAndSingleFinalResample() {
+        val chain = FFmpegCommandBuilder.buildAudioFilterChain(
+            AudioFilterSet(normalize = true, pitchSemitones = 7),
+            48000
+        )
+        assertEquals("asetrate=48000*2^(7/12),loudnorm,aresample=48000", chain)
     }
 
     @Test
@@ -87,8 +105,8 @@ class AudioFilterChainTest {
                 "equalizer=f=60:t=q:w=1:g=3," +
                 "equalizer=f=1000:t=q:w=1:g=-2," +
                 "equalizer=f=20000:t=q:w=1:g=5," +
-                "loudnorm,volume=3dB,atempo=1.5," +
-                "asetrate=48000*2^(12/12),aresample=48000",
+                "volume=3dB,atempo=1.5," +
+                "asetrate=48000*2^(12/12),loudnorm,aresample=48000",
             chain
         )
     }

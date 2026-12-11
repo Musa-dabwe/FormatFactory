@@ -46,4 +46,8 @@ class BatchViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cancel() = repository.cancel()
+
+    fun clearHistory() {
+        viewModelScope.launch { FormatFactoryDb.historyDao().clearAll() }
+    }
 }

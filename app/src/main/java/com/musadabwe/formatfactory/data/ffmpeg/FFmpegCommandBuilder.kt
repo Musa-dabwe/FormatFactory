@@ -160,14 +160,19 @@ object FFmpegCommandBuilder {
             }
         }
 
-        if (set.normalize) fragments.add("loudnorm")
-
         if (set.volumeDb != 0f) fragments.add("volume=${trimmed(set.volumeDb)}dB")
 
         if (set.tempo != 1f) fragments.add("atempo=${trimmed(set.tempo)}")
 
         if (set.pitchSemitones != 0) {
             fragments.add("asetrate=$selectedSampleRate*2^(${set.pitchSemitones}/12)")
+        }
+
+        // loudnorm resamples to 192 kHz, so it must follow asetrate and be
+        // followed by an explicit aresample back to the selected rate.
+        if (set.normalize) fragments.add("loudnorm")
+
+        if (set.pitchSemitones != 0 || set.normalize) {
             fragments.add("aresample=$selectedSampleRate")
         }
 
