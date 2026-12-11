@@ -217,18 +217,20 @@ fun ConvertScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        FfSectionHeader("Video Settings")
-        Spacer(Modifier.height(8.dp))
-        FfCard(modifier = Modifier.fillMaxWidth()) {
-            CodecDropdown(viewModel, uiState)
-            Spacer(Modifier.height(10.dp))
-            ResolutionDropdown(viewModel, uiState)
-            FfToggle(
-                label = "Hardware Acceleration",
-                checked = uiState.hardwareAccel,
-                onCheckedChange = viewModel::setHardwareAccel
-            )
+        if (uiState.mode == ConvertMode.VIDEO) {
+            Spacer(Modifier.height(16.dp))
+            FfSectionHeader("Video Settings")
+            Spacer(Modifier.height(8.dp))
+            FfCard(modifier = Modifier.fillMaxWidth()) {
+                CodecDropdown(viewModel, uiState)
+                Spacer(Modifier.height(10.dp))
+                ResolutionDropdown(viewModel, uiState)
+                FfToggle(
+                    label = "Hardware Acceleration",
+                    checked = uiState.hardwareAccel,
+                    onCheckedChange = viewModel::setHardwareAccel
+                )
+            }
         }
 
         if (uiState.mode == ConvertMode.AUDIO) {
